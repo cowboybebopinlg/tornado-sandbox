@@ -50,6 +50,8 @@ const GRAVITY_UNITS = 4.8;
 
 export class StormChaserSystem {
   private truckGroup: THREE.Group;
+  private dashCabRoot: THREE.Object3D | null = null;
+  private exteriorTruckRoot: THREE.Object3D | null = null;
   private steeringWheelNode: THREE.Object3D | null = null;
   private radarDishNode: THREE.Object3D | null = null;
   private wheelNodes: THREE.Object3D[] = [];
@@ -90,6 +92,7 @@ export class StormChaserSystem {
   private lookYawOffset = 0;
   private lookPitchOffset = 0.04;
   private autoLookAtTornado = false;
+  private gyroEnabled = false;
 
   private smoothCamPos = new THREE.Vector3();
   private smoothLookTarget = new THREE.Vector3();
@@ -132,6 +135,8 @@ export class StormChaserSystem {
           this.truckGroup.remove(fallback);
         }
 
+        this.dashCabRoot = gltf.scene;
+        this.dashCabRoot.visible = this.cameraView === 'dash' || !this.exteriorTruckRoot;
         this.truckGroup.add(gltf.scene);
 
         this.steeringWheelNode =
@@ -152,6 +157,27 @@ export class StormChaserSystem {
       undefined,
       () => {
         // Keep procedural hierarchy if offline
+      }
+    );
+
+    // Also load the detailed Kenney CC0 red pickup truck for exterior 3rd-Person & 1st-Person views
+    const extUrl = `${import.meta.env.BASE_URL}models/racing/vehicle_truck_red.glb`;
+    loader.load(
+      extUrl,
+      (gltf) => {
+        const ext = gltf.scene;
+        ext.scale.setScalar(2.65);
+        ext.rotation.y = Math.PI;
+        ext.visible = this.cameraView !== 'dash';
+        this.exteriorTruckRoot = ext;
+        this.truckGroup.add(ext);
+        if (this.dashCabRoot) {
+          this.dashCabRoot.visible = this.cameraView === 'dash';
+        }
+      },
+      undefined,
+      () => {
+        // Fallback to dashCabRoot if offline
       }
     );
   }
@@ -250,7 +276,7 @@ export class StormChaserSystem {
     sampleHeight: (x: number, z: number) => number
   ) {
     this.active = active;
-    this.truckGroup.visible = active;
+    this.truckGroup.visible = active && this.cameraView !== 'first-person';
     this.resetPhysicsState();
 
     if (active) {
@@ -410,6 +436,19 @@ export class StormChaserSystem {
     this.steerInput = THREE.MathUtils.clamp(steer, -1, 1);
   }
 
+  public setGyroEnabled(enabled: boolean) {
+    this.gyroEnabled = enabled;
+    if (enabled) {
+      this.autoLookAtTornado = false;
+    }
+  }
+
+  public setGyroLook(yawRad: number, pitchRad: number) {
+    if (!this.gyroEnabled) return;
+    this.lookYawOffset = yawRad;
+    this.lookPitchOffset = THREE.MathUtils.clamp(pitchRad, -0.38, 1.25);
+  }
+
   private computeCameraPose(
     tornadoPos: THREE.Vector3,
     sampleHeight: (x: number, z: number) => number,
@@ -448,6 +487,19 @@ export class StormChaserSystem {
       } else {
         outLookTarget.copy(localLook).applyMatrix4(this.truckGroup.matrixWorld);
       }
+    } else if (this.cameraView === 'first-person') {
+      // FIRST-PERSON STANDING STORM PHOTOGRAPHER / GYRO VIEWFINDER MODE:
+      // Pure on-foot human eye-level view (~0.16 units above ground) with NO truck spawned,
+      // looking freely 360° around and up to +72° into the wall cloud!
+      const standGroundY = sampleHeight(this.vehiclePos.x, this.vehiclePos.z);
+      const eyeY = Math.max(standGroundY + 0.16, this.vehiclePos.y + 0.08);
+
+      outCamPos.set(this.vehiclePos.x, eyeY, this.vehiclePos.z);
+      outLookTarget.set(
+        this.vehiclePos.x + lookDirX * 18,
+        eyeY + Math.tan(this.lookPitchOffset) * 18,
+        this.vehiclePos.z + lookDirZ * 18
+      );
     } else {
       // THIRD-PERSON CHASE VIEW (Calibrated for life-size `TRUCK_SCALE = 0.085` pickup!):
       // Follow 0.58 units (~85 meters / 4 truck lengths) behind and 0.28 units above the road
@@ -504,6 +556,7 @@ export class StormChaserSystem {
         inDangerZone: false,
         isAirborneInVortex: false,
         altitudeFeetAGL: 0,
+        gyroEnabled: this.gyroEnabled,
       };
     }
 
@@ -809,11 +862,18 @@ export class StormChaserSystem {
       );
     });
 
+    this.truckGroup.visible = this.active && this.cameraView !== 'first-person';
+    if (this.dashCabRoot && this.exteriorTruckRoot) {
+      const isDash = this.cameraView === 'dash';
+      this.dashCabRoot.visible = isDash;
+      this.exteriorTruckRoot.visible = !isDash;
+    }
+
     const targetCam = new THREE.Vector3();
     const targetLook = new THREE.Vector3();
     this.computeCameraPose(tornadoPos, sampleHeight, targetCam, targetLook);
 
-    if (this.cameraView === 'dash') {
+    if (this.cameraView === 'dash' || this.cameraView === 'first-person') {
       this.smoothCamPos.copy(targetCam);
       this.smoothLookTarget.copy(targetLook);
     } else {
@@ -839,7 +899,12 @@ export class StormChaserSystem {
     // Because TRUCK_SCALE = 0.085, the steering wheel is ~0.048 world units from the driver's eye.
     // Setting camera.near = 0.012 ensures the 3D steering wheel, dashboard gauges, and radar laptop
     // never get clipped by the near plane!
-    const desiredFov = this.cameraView === 'dash' ? 70 : 55;
+    const desiredFov =
+      this.cameraView === 'dash'
+        ? 70
+        : this.cameraView === 'first-person'
+        ? 74
+        : 55;
     const desiredNear = 0.012;
     if (
       Math.abs(camera.fov - desiredFov) > 0.5 ||
@@ -908,6 +973,7 @@ export class StormChaserSystem {
       inDangerZone,
       isAirborneInVortex: this.isAirborneInVortex,
       altitudeFeetAGL,
+      gyroEnabled: this.gyroEnabled,
     };
   }
 

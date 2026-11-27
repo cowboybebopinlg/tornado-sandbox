@@ -41,8 +41,9 @@ export type RoadKind = 'interstate' | 'primary' | 'local';
  * Camera perspective inside Storm Chaser Mode:
  * - `'dash'`: First-person driver's seat cockpit view looking over the steering wheel, radar laptop & hood.
  * - `'chase'`: Third-person exterior follow-cam behind the red Storm Chaser pickup truck.
+ * - `'first-person'`: Standing storm photographer / gyro viewfinder mode outside the truck at human eye level.
  */
-export type ChaserCameraView = 'dash' | 'chase';
+export type ChaserCameraView = 'dash' | 'chase' | 'first-person';
 
 export interface GeoCoordinate {
   lat: number;
@@ -158,7 +159,7 @@ export interface StormHistoricalDossier {
  */
 export interface SimulationLaunchConfig {
   tornado: HistoricalTornado;
-  mode: 'historical-replay' | 'free-steer' | 'storm-chaser';
+  mode: 'historical-replay' | 'free-steer' | 'storm-chaser' | 'first-person';
   mapStyle: MapBasemapStyle;
   overlayMode: WeatherOverlayMode;
   timeOfDay: number;
@@ -238,6 +239,8 @@ export interface StormChaserTelemetry {
   isAirborneInVortex: boolean;
   /** Height of the pickup truck above ground level in feet (0 ft on road, up to 2,500+ ft inside the funnel!). */
   altitudeFeetAGL: number;
+  /** True when device gyroscope orientation is actively driving first-person camera look. */
+  gyroEnabled: boolean;
 }
 
 /**

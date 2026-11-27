@@ -66,6 +66,8 @@ interface Props {
   onToggleSandbox: () => void;
   isChaserMode: boolean;
   onToggleChaserMode: () => void;
+  isFirstPersonMode: boolean;
+  onToggleFirstPersonMode: () => void;
   chaserCameraView: ChaserCameraView;
   onChangeChaserCameraView: (view: ChaserCameraView) => void;
   chaserAutoLook: boolean;
@@ -84,6 +86,9 @@ interface Props {
   onResetTown: () => void;
   isMuted: boolean;
   photoCount: number;
+  gyroEnabled: boolean;
+  onToggleGyro: () => void;
+  onRecalibrateGyro: () => void;
   onToggleMute: () => void;
   onOpenScrapbook: () => void;
   onDeployProbe: () => void;
@@ -119,6 +124,8 @@ export const ControlDrawer: React.FC<Props> = ({
   onToggleSandbox,
   isChaserMode,
   onToggleChaserMode,
+  isFirstPersonMode,
+  onToggleFirstPersonMode,
   chaserCameraView,
   onChangeChaserCameraView,
   chaserAutoLook,
@@ -137,6 +144,9 @@ export const ControlDrawer: React.FC<Props> = ({
   onResetTown,
   isMuted,
   photoCount,
+  gyroEnabled,
+  onToggleGyro,
+  onRecalibrateGyro,
   onToggleMute,
   onOpenScrapbook,
   onDeployProbe,
@@ -167,8 +177,8 @@ export const ControlDrawer: React.FC<Props> = ({
 
   return (
     <>
-      {/* 0. FIRST-PERSON PICKUP WINDSHIELD COCKPIT OVERLAY (Only in 1st-Person Dash View) */}
-      {isChaserMode && activeChaserView === 'dash' && (
+      {/* 0. FIRST-PERSON PICKUP WINDSHIELD COCKPIT OVERLAY (Only in Drive Truck Dash View) */}
+      {isChaserMode && !isFirstPersonMode && activeChaserView === 'dash' && (
         <div className="pointer-events-none fixed inset-0 z-10 overflow-hidden">
           <div className="absolute inset-x-0 top-0 h-16 bg-gradient-to-b from-slate-950/85 to-transparent" />
           {/* Rear-View Mirror Digital Readout */}
@@ -183,30 +193,121 @@ export const ControlDrawer: React.FC<Props> = ({
         </div>
       )}
 
-      {/* 1. TOP MAPPING HEADER & RIGHT-EDGE FLOATING MAP ACTION BUTTONS */}
-      <TopTelemetryHud
-        selectedTornado={selectedTornado}
-        isSandbox={isSandbox}
-        isChaserMode={isChaserMode}
-        efScale={weather.efScale}
-        telemetry={telemetry}
-        mapStyle={terrain.mapStyle}
-        overlayMode={overlayMode}
-        isMuted={isMuted}
-        photoCount={photoCount}
-        onToggleMute={onToggleMute}
-        onOpenScrapbook={onOpenScrapbook}
-        onOpenStormSelector={onOpenStormSelector}
-        onRecenterCamera={onRecenterCamera}
-        onCycleMapStyle={handleCycleMapStyle}
-        onCycleOverlay={handleCycleOverlay}
-        onResetTown={onResetTown}
-      />
+      {/* 0b. DEDICATED FIRST-PERSON GYRO & STORM PHOTOGRAPHER MODE (Minimalist Immersive UI) */}
+      {isFirstPersonMode && (
+        <div className="pointer-events-none fixed inset-0 z-30">
+          {/* Subtle rule-of-thirds viewfinder grid */}
+          <div className="absolute inset-0 grid grid-cols-3 grid-rows-3 opacity-20">
+            <div className="border-r border-b border-white/40" />
+            <div className="border-r border-b border-white/40" />
+            <div className="border-b border-white/40" />
+            <div className="border-r border-b border-white/40" />
+            <div className="border-r border-b border-white/40" />
+            <div className="border-b border-white/40" />
+            <div className="border-r border-white/40" />
+            <div className="border-r border-white/40" />
+            <div />
+          </div>
+
+          {/* Center Focus Reticle */}
+          <div className="absolute top-1/2 left-1/2 h-9 w-9 -translate-x-1/2 -translate-y-1/2 rounded-full border border-white/45">
+            <div className="absolute top-1/2 left-1/2 h-1.5 w-1.5 -translate-x-1/2 -translate-y-1/2 rounded-full bg-amber-400" />
+          </div>
+
+          {/* Minimal Top Bar: Compact Telemetry on Left + Gyro/Scrapbook/Exit on Right */}
+          <div className="flex items-center justify-between gap-2 p-3 sm:p-4">
+            <div className="pointer-events-auto flex items-center gap-2 rounded-full border border-white/15 bg-slate-950/75 px-3.5 py-1.5 text-[11px] font-black text-white backdrop-blur-md">
+              <span className="h-2 w-2 animate-pulse rounded-full bg-rose-500" />
+              <span className="truncate max-w-[38vw] sm:max-w-none">
+                {selectedTornado.name}
+              </span>
+              <span className="text-sky-300">
+                {telemetry.chaser.distanceToTornadoMiles} mi
+              </span>
+              <span className="text-amber-300">
+                {telemetry.currentWindMph} mph
+              </span>
+            </div>
+
+            <div className="pointer-events-auto flex items-center gap-1.5">
+              <button
+                onClick={onToggleGyro}
+                className={`rounded-full border px-3 py-1.5 text-[11px] font-black backdrop-blur-md transition active:scale-95 ${
+                  gyroEnabled
+                    ? 'border-emerald-400 bg-emerald-500/25 text-emerald-200'
+                    : 'border-white/15 bg-slate-950/75 text-slate-200'
+                }`}
+              >
+                🧭 {gyroEnabled ? 'Gyro ON' : 'Gyro'}
+              </button>
+              {gyroEnabled && (
+                <button
+                  onClick={onRecalibrateGyro}
+                  className="rounded-full border border-sky-400/40 bg-slate-950/75 px-2.5 py-1.5 text-[11px] font-bold text-sky-300 backdrop-blur-md active:scale-95"
+                >
+                  Zero
+                </button>
+              )}
+              <button
+                onClick={onOpenScrapbook}
+                className="rounded-full border border-white/15 bg-slate-950/75 px-2.5 py-1.5 text-[11px] font-black text-fuchsia-300 backdrop-blur-md active:scale-95"
+              >
+                📸 {photoCount}
+              </button>
+              <button
+                onClick={onToggleFirstPersonMode}
+                className="flex h-8 w-8 items-center justify-center rounded-full border border-rose-400/40 bg-slate-950/80 text-rose-300 backdrop-blur-md active:scale-95"
+                aria-label="Exit First-Person Mode"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+          </div>
+
+          {/* Minimal Bottom Shutter Control */}
+          <div className="pointer-events-auto absolute inset-x-0 bottom-6 flex flex-col items-center gap-2">
+            <button
+              onClick={onSnapPhoto}
+              className="flex h-16 w-16 items-center justify-center rounded-full border-4 border-white bg-rose-500 text-white shadow-[0_0_28px_rgba(244,63,94,0.65)] transition hover:scale-105 active:scale-90"
+              title="Snap First-Person Storm Photo"
+            >
+              <Camera className="h-7 w-7" />
+            </button>
+            <span className="rounded-full bg-slate-950/70 px-3 py-0.5 text-[10px] font-bold text-slate-300 backdrop-blur">
+              {gyroEnabled
+                ? 'Move & tilt phone to aim • Tap shutter to snap'
+                : 'Drag screen to look around • Tap shutter to snap'}
+            </span>
+          </div>
+        </div>
+      )}
+
+      {/* 1. TOP MAPPING HEADER & RIGHT-EDGE FLOATING MAP ACTION BUTTONS (Hidden in First-Person Mode) */}
+      {!isFirstPersonMode && (
+        <TopTelemetryHud
+          selectedTornado={selectedTornado}
+          isSandbox={isSandbox}
+          isChaserMode={isChaserMode}
+          efScale={weather.efScale}
+          telemetry={telemetry}
+          mapStyle={terrain.mapStyle}
+          overlayMode={overlayMode}
+          isMuted={isMuted}
+          photoCount={photoCount}
+          onToggleMute={onToggleMute}
+          onOpenScrapbook={onOpenScrapbook}
+          onOpenStormSelector={onOpenStormSelector}
+          onRecenterCamera={onRecenterCamera}
+          onCycleMapStyle={handleCycleMapStyle}
+          onCycleOverlay={handleCycleOverlay}
+          onResetTown={onResetTown}
+        />
+      )}
 
       {/* =====================================================================
           MODE A: ARCADE STORM CHASER DRIVING GAME HUD (Dual-Thumb Mobile & Keyboard)
          ===================================================================== */}
-      {isChaserMode && (
+      {isChaserMode && !isFirstPersonMode && (
         <div className="pointer-events-none fixed inset-x-0 bottom-0 z-30 flex flex-col items-center p-2.5 sm:p-4">
           {/* Weather Probe "Inside the Vortex" Telemetry Badge */}
           {telemetry.probe.intercepted && (
@@ -307,7 +408,7 @@ export const ControlDrawer: React.FC<Props> = ({
                   📸 Snap
                 </button>
 
-                {/* 1st-Person Dash vs 3rd-Person Truck Toggle */}
+                {/* 1st-Person Dash vs 3rd-Person Truck Toggle (Driving Mode Only) */}
                 <div className="flex rounded-xl bg-slate-900 p-0.5 ring-1 ring-white/10">
                   <button
                     onClick={() => onChangeChaserCameraView('dash')}
@@ -449,7 +550,7 @@ export const ControlDrawer: React.FC<Props> = ({
       {/* =====================================================================
           MODE B: CLEAN 3D MAP & LEARNING DOCK (When in Overhead 3D Map Mode)
          ===================================================================== */}
-      {!isChaserMode && (
+      {!isChaserMode && !isFirstPersonMode && (
         <div className="pointer-events-none fixed inset-x-0 bottom-0 z-30 flex flex-col items-center p-2.5 sm:p-4">
           {/* On-Demand Learning / Lab / Map Layers Bottom Sheet */}
           {openPanel !== 'none' && (
@@ -880,8 +981,8 @@ export const ControlDrawer: React.FC<Props> = ({
               </button>
             </div>
 
-            {/* 5 Clean Mobile Navigation Pills */}
-            <div className="grid grid-cols-5 gap-1.5 border-t border-white/10 pt-2">
+            {/* 6 Clean Mobile Navigation Pills */}
+            <div className="grid grid-cols-6 gap-1 border-t border-white/10 pt-2">
               <DockButton
                 icon={Navigation}
                 label="Storms"
@@ -893,7 +994,7 @@ export const ControlDrawer: React.FC<Props> = ({
               />
               <DockButton
                 icon={Car}
-                label="Drive Truck"
+                label="Truck"
                 active={isChaserMode}
                 highlight
                 onClick={() => {
@@ -902,20 +1003,29 @@ export const ControlDrawer: React.FC<Props> = ({
                 }}
               />
               <DockButton
+                icon={Compass}
+                label="1st-Person"
+                active={isFirstPersonMode}
+                onClick={() => {
+                  setOpenPanel('none');
+                  onToggleFirstPersonMode();
+                }}
+              />
+              <DockButton
                 icon={BookOpen}
-                label="Learn & Cone"
+                label="Learn"
                 active={openPanel === 'learn'}
                 onClick={() => togglePanel('learn')}
               />
               <DockButton
                 icon={Gauge}
-                label="Power Lab"
+                label="Lab"
                 active={openPanel === 'lab'}
                 onClick={() => togglePanel('lab')}
               />
               <DockButton
                 icon={Map}
-                label="Map & Radar"
+                label="Map"
                 active={openPanel === 'layers'}
                 onClick={() => togglePanel('layers')}
               />

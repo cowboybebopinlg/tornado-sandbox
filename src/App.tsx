@@ -8,6 +8,7 @@ import { ScrapbookModal } from './components/ScrapbookModal';
 import { StormSelectorModal } from './components/StormSelectorModal';
 import { HISTORICAL_TORNADOES } from './data/historicalTornadoes';
 import { SceneManager } from './engine/SceneManager';
+import { GyroOrientationService } from './services/GyroOrientationService';
 import { StormAudioService } from './services/StormAudioService';
 import type {
   ChaserCameraView,
@@ -59,6 +60,7 @@ export function App() {
   const mountRef = useRef<HTMLDivElement>(null);
   const engineRef = useRef<SceneManager | null>(null);
   const audioRef = useRef<StormAudioService | null>(null);
+  const gyroRef = useRef<GyroOrientationService | null>(null);
 
   const [selectedTornado, setSelectedTornado] = useState<HistoricalTornado>(
     HISTORICAL_TORNADOES[0]
@@ -66,6 +68,7 @@ export function App() {
   const [isSelectorOpen, setIsSelectorOpen] = useState(true);
   const [isScrapbookOpen, setIsScrapbookOpen] = useState(false);
   const [isMuted, setIsMuted] = useState(false);
+  const [gyroEnabled, setGyroEnabled] = useState(false);
   const [photos, setPhotos] = useState<ChaserPhotoEntry[]>(loadSavedPhotos);
   const [photoToast, setPhotoToast] = useState<string | null>(null);
   const [hasLaunchedOnce, setHasLaunchedOnce] = useState(false);
@@ -73,6 +76,7 @@ export function App() {
   const [isPlaying, setIsPlaying] = useState(true);
   const [isSandbox, setIsSandbox] = useState(false);
   const [isChaserMode, setIsChaserMode] = useState(false);
+  const [isFirstPersonMode, setIsFirstPersonMode] = useState(false);
   const [chaserCameraView, setChaserCameraView] =
     useState<ChaserCameraView>('chase');
   const [chaserAutoLook, setChaserAutoLook] = useState(false);
@@ -117,6 +121,7 @@ export function App() {
       inDangerZone: false,
       isAirborneInVortex: false,
       altitudeFeetAGL: 0,
+      gyroEnabled: false,
     },
     probe: {
       deployed: false,
@@ -134,6 +139,8 @@ export function App() {
     if (!mountRef.current) return;
     const audio = new StormAudioService();
     audioRef.current = audio;
+    const gyro = new GyroOrientationService();
+    gyroRef.current = gyro;
 
     const engine = new SceneManager(
       mountRef.current,
@@ -156,6 +163,8 @@ export function App() {
       engineRef.current = null;
       audio.dispose();
       audioRef.current = null;
+      gyro.stop();
+      gyroRef.current = null;
     };
   }, []);
 
@@ -207,15 +216,29 @@ export function App() {
     if (config.mode === 'free-steer') {
       setIsSandbox(true);
       setIsChaserMode(false);
+      setIsFirstPersonMode(false);
+      void handleEnableGyro(false);
       engineRef.current?.setStormChaserMode(false);
       engineRef.current?.enableSandboxMode();
     } else if (config.mode === 'storm-chaser') {
       setIsSandbox(false);
       setIsChaserMode(true);
-      engineRef.current?.setStormChaserMode(true, chaserCameraView);
+      setIsFirstPersonMode(false);
+      void handleEnableGyro(false);
+      const drivingView =
+        chaserCameraView === 'first-person' ? 'chase' : chaserCameraView;
+      engineRef.current?.setStormChaserMode(true, drivingView);
+    } else if (config.mode === 'first-person') {
+      setIsSandbox(false);
+      setIsChaserMode(false);
+      setIsFirstPersonMode(true);
+      engineRef.current?.setStormChaserMode(true, 'first-person');
+      void handleEnableGyro(true);
     } else {
       setIsSandbox(false);
       setIsChaserMode(false);
+      setIsFirstPersonMode(false);
+      void handleEnableGyro(false);
       engineRef.current?.setStormChaserMode(false);
     }
   };
@@ -236,16 +259,56 @@ export function App() {
   const handleToggleChaserMode = () => {
     const next = !isChaserMode;
     setIsChaserMode(next);
+    setIsFirstPersonMode(false);
+    void handleEnableGyro(false);
     if (next && isSandbox) {
       setIsSandbox(false);
       engineRef.current?.loadHistoricalTornado(selectedTornado);
     }
-    engineRef.current?.setStormChaserMode(next, chaserCameraView);
+    const drivingView =
+      chaserCameraView === 'first-person' ? 'chase' : chaserCameraView;
+    engineRef.current?.setStormChaserMode(next, drivingView);
+  };
+
+  const handleToggleFirstPersonMode = () => {
+    const next = !isFirstPersonMode;
+    setIsFirstPersonMode(next);
+    setIsChaserMode(false);
+    if (next) {
+      if (isSandbox) {
+        setIsSandbox(false);
+        engineRef.current?.loadHistoricalTornado(selectedTornado);
+      }
+      engineRef.current?.setStormChaserMode(true, 'first-person');
+      void handleEnableGyro(true);
+    } else {
+      void handleEnableGyro(false);
+      engineRef.current?.setStormChaserMode(false);
+    }
+  };
+
+  const handleEnableGyro = async (enable: boolean) => {
+    if (!enable) {
+      gyroRef.current?.stop();
+      setGyroEnabled(false);
+      engineRef.current?.setChaserGyroEnabled(false);
+      return;
+    }
+    const ok = await gyroRef.current?.start(({ yawRad, pitchRad }) => {
+      engineRef.current?.setChaserGyroLook(yawRad, pitchRad);
+    });
+    if (ok) {
+      setGyroEnabled(true);
+      engineRef.current?.setChaserGyroEnabled(true);
+    }
   };
 
   const handleChangeChaserCameraView = (view: ChaserCameraView) => {
     setChaserCameraView(view);
     engineRef.current?.setChaserCameraView(view);
+    if (view === 'first-person' && !gyroEnabled) {
+      void handleEnableGyro(true);
+    }
   };
 
   const handleToggleChaserAutoLook = () => {
@@ -283,8 +346,10 @@ export function App() {
   };
 
   const handleSnapPhoto = () => {
+    audioRef.current?.unlock();
     const entry = engineRef.current?.captureWindshieldPhoto(telemetry);
     if (!entry) return;
+    audioRef.current?.triggerShutterClick();
     setPhotos((prev) => [entry, ...prev].slice(0, 12));
     setPhotoToast(`Saved snapshot of ${entry.stormName}!`);
     window.setTimeout(() => setPhotoToast(null), 2400);
@@ -344,6 +409,8 @@ export function App() {
         onToggleSandbox={handleToggleSandbox}
         isChaserMode={isChaserMode}
         onToggleChaserMode={handleToggleChaserMode}
+        isFirstPersonMode={isFirstPersonMode}
+        onToggleFirstPersonMode={handleToggleFirstPersonMode}
         chaserCameraView={chaserCameraView}
         onChangeChaserCameraView={handleChangeChaserCameraView}
         chaserAutoLook={chaserAutoLook}
@@ -362,6 +429,9 @@ export function App() {
         onResetTown={() => engineRef.current?.resetProps()}
         isMuted={isMuted}
         photoCount={photos.length}
+        gyroEnabled={gyroEnabled}
+        onToggleGyro={() => void handleEnableGyro(!gyroEnabled)}
+        onRecalibrateGyro={() => gyroRef.current?.recalibrate()}
         onToggleMute={handleToggleMute}
         onOpenScrapbook={() => setIsScrapbookOpen(true)}
         onDeployProbe={handleDeployProbe}

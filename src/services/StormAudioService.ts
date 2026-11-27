@@ -1,12 +1,12 @@
 /**
- * @fileoverview Zero-asset procedural Web Audio API soundscape synthesizer.
+ * @fileoverview Hybrid Sampled + Procedural Web Audio API Soundscape Synthesizer.
  *
- * Synthesizes:
- * - Tornado wind roar (filtered brown/pink noise modulated by EF wind & chaser proximity)
- * - Pickup truck V8 engine rumble (dual sawtooth/triangle oscillators driven by RPM)
- * - Off-road gravel crunch when driving off paved highways
- * - Distant town Civil Defense warning sirens
- * - Thunderclaps, transformer power-flash arcs, and weather probe intercept chimes
+ * Combines real CC0 `.ogg` audio samples (`public/audio/engine.ogg`, `skid.ogg`, `impact.ogg`)
+ * with multi-band Web Audio synthesis for:
+ * - Freight-train 48 Hz sub-bass tornado roar + howling wind + rain curtain hiss
+ * - Sampled V8 pickup engine loop (pitch-modulated by RPM) & off-road gravel/tire skid
+ * - Sampled debris/building impact crashes when structures are lifted
+ * - Sharp rolling multi-crack thunderclaps, electrical power-flash arcs, and DSLR shutter click
  */
 
 import type { LiveTelemetry } from '../types/sandbox';
@@ -18,15 +18,24 @@ export class StormAudioService {
   // Continuous soundscape nodes
   private windGain: GainNode | null = null;
   private windFilter: BiquadFilterNode | null = null;
-  private engineOscA: OscillatorNode | null = null;
-  private engineOscB: OscillatorNode | null = null;
+  private howlGain: GainNode | null = null;
+  private subRumbleOsc: OscillatorNode | null = null;
+  private subRumbleGain: GainNode | null = null;
+
+  private engineSampleNode: AudioBufferSourceNode | null = null;
   private engineGain: GainNode | null = null;
-  private gravelGain: GainNode | null = null;
+  private engineOsc: OscillatorNode | null = null;
+  private skidSampleNode: AudioBufferSourceNode | null = null;
+  private skidGain: GainNode | null = null;
+
   private sirenOscA: OscillatorNode | null = null;
   private sirenOscB: OscillatorNode | null = null;
   private sirenGain: GainNode | null = null;
 
   private noiseBuffer: AudioBuffer | null = null;
+  private impactBuffer: AudioBuffer | null = null;
+  private lastDestroyedCount = 0;
+  private lastImpactTime = 0;
   private muted = false;
   private initialized = false;
 
@@ -38,16 +47,13 @@ export class StormAudioService {
     this.muted = mute;
     if (this.masterGain && this.ctx) {
       this.masterGain.gain.setTargetAtTime(
-        mute ? 0 : 0.45,
+        mute ? 0 : 0.55,
         this.ctx.currentTime,
         0.08
       );
     }
   }
 
-  /**
-   * Unlocks/initializes the Web Audio graph on the first user gesture.
-   */
   public unlock(): void {
     if (typeof window === 'undefined') return;
     const AudioCtx =
@@ -65,90 +71,150 @@ export class StormAudioService {
     if (!this.initialized) {
       this.setupGraph(this.ctx);
       this.initialized = true;
+      void this.loadExternalSamples(this.ctx);
+    }
+  }
+
+  private async loadExternalSamples(ctx: AudioContext): Promise<void> {
+    const base = import.meta.env.BASE_URL;
+    const fetchDecode = async (path: string): Promise<AudioBuffer | null> => {
+      try {
+        const res = await fetch(`${base}${path}`);
+        if (!res.ok) return null;
+        const buf = await res.arrayBuffer();
+        return await ctx.decodeAudioData(buf);
+      } catch {
+        return null;
+      }
+    };
+
+    const [engineBuf, skidBuf, impactBuf] = await Promise.all([
+      fetchDecode('audio/engine.ogg'),
+      fetchDecode('audio/skid.ogg'),
+      fetchDecode('audio/impact.ogg'),
+    ]);
+
+    if (impactBuf) {
+      this.impactBuffer = impactBuf;
+    }
+
+    if (engineBuf && this.engineGain) {
+      const src = ctx.createBufferSource();
+      src.buffer = engineBuf;
+      src.loop = true;
+      src.connect(this.engineGain);
+      src.start();
+      this.engineSampleNode = src;
+    }
+
+    if (skidBuf && this.skidGain) {
+      const src = ctx.createBufferSource();
+      src.buffer = skidBuf;
+      src.loop = true;
+      src.connect(this.skidGain);
+      src.start();
+      this.skidSampleNode = src;
     }
   }
 
   private setupGraph(ctx: AudioContext): void {
     this.masterGain = ctx.createGain();
-    this.masterGain.gain.value = this.muted ? 0 : 0.45;
+    this.masterGain.gain.value = this.muted ? 0 : 0.55;
     this.masterGain.connect(ctx.destination);
 
-    // 2-second procedural pink/brown noise buffer for wind, gravel, and thunder
+    // 3-second procedural pink/brown noise buffer for wind, howl & thunder
     const sampleRate = ctx.sampleRate;
-    const length = sampleRate * 2;
+    const length = sampleRate * 3;
     this.noiseBuffer = ctx.createBuffer(1, length, sampleRate);
     const data = this.noiseBuffer.getChannelData(0);
     let lastOut = 0;
     for (let i = 0; i < length; i++) {
       const white = Math.random() * 2 - 1;
       lastOut = (lastOut + 0.04 * white) / 1.04;
-      data[i] = lastOut * 3.2;
+      data[i] = lastOut * 3.4;
     }
 
-    // 1. Tornado Wind Roar Loop
+    // 1a. Deep Tornado Wind Roar Loop
     const windSrc = ctx.createBufferSource();
     windSrc.buffer = this.noiseBuffer;
     windSrc.loop = true;
 
     this.windFilter = ctx.createBiquadFilter();
     this.windFilter.type = 'lowpass';
-    this.windFilter.frequency.value = 340;
-    this.windFilter.Q.value = 1.4;
+    this.windFilter.frequency.value = 320;
+    this.windFilter.Q.value = 1.6;
 
     this.windGain = ctx.createGain();
-    this.windGain.gain.value = 0.04;
+    this.windGain.gain.value = 0.05;
 
     windSrc.connect(this.windFilter);
     this.windFilter.connect(this.windGain);
     this.windGain.connect(this.masterGain);
     windSrc.start();
 
-    // 2. Pickup Truck V8 Engine Loop
+    // 1b. High-Frequency Howling Vortex Gusts
+    const howlSrc = ctx.createBufferSource();
+    howlSrc.buffer = this.noiseBuffer;
+    howlSrc.loop = true;
+
+    const howlFilter = ctx.createBiquadFilter();
+    howlFilter.type = 'bandpass';
+    howlFilter.frequency.value = 780;
+    howlFilter.Q.value = 3.2;
+
+    this.howlGain = ctx.createGain();
+    this.howlGain.gain.value = 0.01;
+
+    howlSrc.connect(howlFilter);
+    howlFilter.connect(this.howlGain);
+    this.howlGain.connect(this.masterGain);
+    howlSrc.start();
+
+    // 1c. Freight-Train 46 Hz Sub-Bass Vortex Rumble
+    this.subRumbleOsc = ctx.createOscillator();
+    this.subRumbleOsc.type = 'triangle';
+    this.subRumbleOsc.frequency.value = 46;
+    this.subRumbleGain = ctx.createGain();
+    this.subRumbleGain.gain.value = 0;
+    this.subRumbleOsc.connect(this.subRumbleGain);
+    this.subRumbleGain.connect(this.masterGain);
+    this.subRumbleOsc.start();
+
+    // 2. Pickup Truck Engine Gain + Fallback Sub-Oscillator
     const engineFilter = ctx.createBiquadFilter();
     engineFilter.type = 'lowpass';
-    engineFilter.frequency.value = 260;
+    engineFilter.frequency.value = 480;
 
     this.engineGain = ctx.createGain();
     this.engineGain.gain.value = 0;
+    this.engineGain.connect(engineFilter);
+    engineFilter.connect(this.masterGain);
 
-    this.engineOscA = ctx.createOscillator();
-    this.engineOscA.type = 'sawtooth';
-    this.engineOscA.frequency.value = 44;
+    this.engineOsc = ctx.createOscillator();
+    this.engineOsc.type = 'sawtooth';
+    this.engineOsc.frequency.value = 42;
+    const oscSubGain = ctx.createGain();
+    oscSubGain.gain.value = 0.25;
+    this.engineOsc.connect(oscSubGain);
+    oscSubGain.connect(this.engineGain);
+    this.engineOsc.start();
 
-    this.engineOscB = ctx.createOscillator();
-    this.engineOscB.type = 'triangle';
-    this.engineOscB.frequency.value = 88;
+    // 3. Gravel / Skid Loop Gain
+    const skidFilter = ctx.createBiquadFilter();
+    skidFilter.type = 'bandpass';
+    skidFilter.frequency.value = 1100;
+    skidFilter.Q.value = 0.8;
 
-    this.engineOscA.connect(engineFilter);
-    this.engineOscB.connect(engineFilter);
-    engineFilter.connect(this.engineGain);
-    this.engineGain.connect(this.masterGain);
-    this.engineOscA.start();
-    this.engineOscB.start();
-
-    // 3. Off-Road Gravel Crunch Loop
-    const gravelSrc = ctx.createBufferSource();
-    gravelSrc.buffer = this.noiseBuffer;
-    gravelSrc.loop = true;
-
-    const gravelFilter = ctx.createBiquadFilter();
-    gravelFilter.type = 'bandpass';
-    gravelFilter.frequency.value = 1350;
-    gravelFilter.Q.value = 0.9;
-
-    this.gravelGain = ctx.createGain();
-    this.gravelGain.gain.value = 0;
-
-    gravelSrc.connect(gravelFilter);
-    gravelFilter.connect(this.gravelGain);
-    this.gravelGain.connect(this.masterGain);
-    gravelSrc.start();
+    this.skidGain = ctx.createGain();
+    this.skidGain.gain.value = 0;
+    this.skidGain.connect(skidFilter);
+    skidFilter.connect(this.masterGain);
 
     // 4. Distant Civil Defense Tornado Siren
     const sirenFilter = ctx.createBiquadFilter();
     sirenFilter.type = 'bandpass';
     sirenFilter.frequency.value = 540;
-    sirenFilter.Q.value = 2.0;
+    sirenFilter.Q.value = 2.2;
 
     this.sirenGain = ctx.createGain();
     this.sirenGain.gain.value = 0;
@@ -169,53 +235,73 @@ export class StormAudioService {
     this.sirenOscB.start();
   }
 
-  public updateTelemetry(
-    telemetry: LiveTelemetry,
-    isPlaying: boolean
-  ): void {
+  public updateTelemetry(telemetry: LiveTelemetry, isPlaying: boolean): void {
     if (!this.ctx || !this.initialized || this.muted) return;
     const now = this.ctx.currentTime;
 
-    // Wind roar scales with wind speed & proximity in chaser mode
-    const windRatio = Math.min(1, telemetry.currentWindMph / 240);
-    let proximityBoost = 0.25;
+    // Trigger debris impact crash when structures are newly lifted
+    if (
+      telemetry.destroyedCount > this.lastDestroyedCount &&
+      now - this.lastImpactTime > 0.35
+    ) {
+      this.triggerDebrisImpact();
+      this.lastImpactTime = now;
+    }
+    this.lastDestroyedCount = telemetry.destroyedCount;
+
+    // Wind roar + howl + sub-bass freight-train rumble
+    const windRatio = Math.min(1, telemetry.currentWindMph / 230);
+    let proximityBoost = isPlaying ? 0.3 : 0.14;
     if (telemetry.chaser.active) {
-      const d = Math.max(0.05, telemetry.chaser.distanceToTornadoMiles);
-      proximityBoost = Math.min(1.0, 0.22 / d);
-    } else if (!isPlaying) {
-      proximityBoost = 0.12;
+      const d = Math.max(0.06, telemetry.chaser.distanceToTornadoMiles);
+      proximityBoost = Math.min(1.15, 0.28 / d);
     }
 
-    const targetWindGain = Math.min(0.45, (0.06 + windRatio * 0.26) * proximityBoost);
-    const targetWindFreq = 220 + windRatio * 720 * Math.min(1.2, proximityBoost + 0.3);
+    const targetWindGain = Math.min(0.52, (0.07 + windRatio * 0.32) * proximityBoost);
+    const targetWindFreq = 240 + windRatio * 820 * Math.min(1.2, proximityBoost + 0.35);
     this.windGain?.gain.setTargetAtTime(targetWindGain, now, 0.12);
     this.windFilter?.frequency.setTargetAtTime(targetWindFreq, now, 0.12);
+    this.howlGain?.gain.setTargetAtTime(targetWindGain * 0.42, now, 0.14);
+    this.subRumbleGain?.gain.setTargetAtTime(
+      proximityBoost > 0.45 ? Math.min(0.24, (proximityBoost - 0.35) * 0.25) : 0,
+      now,
+      0.15
+    );
 
-    // Pickup V8 Engine
-    if (telemetry.chaser.active) {
+    // Pickup Truck Engine (only audible when driving, not standing in 1st-Person outside)
+    if (telemetry.chaser.active && telemetry.chaser.cameraView !== 'first-person') {
       const rpmNorm = Math.max(0, (telemetry.chaser.engineRpm - 800) / 5700);
-      const baseFreq = 38 + rpmNorm * 95;
-      this.engineOscA?.frequency.setTargetAtTime(baseFreq, now, 0.06);
-      this.engineOscB?.frequency.setTargetAtTime(baseFreq * 1.98, now, 0.06);
-      this.engineGain?.gain.setTargetAtTime(0.08 + rpmNorm * 0.12, now, 0.08);
+      const pitchRate = 0.65 + rpmNorm * 1.15;
+      if (this.engineSampleNode) {
+        this.engineSampleNode.playbackRate.setTargetAtTime(pitchRate, now, 0.06);
+      }
+      this.engineOsc?.frequency.setTargetAtTime(36 + rpmNorm * 78, now, 0.06);
+      this.engineGain?.gain.setTargetAtTime(0.16 + rpmNorm * 0.22, now, 0.08);
 
       const offRoadMoving =
         !telemetry.chaser.onRoad &&
         !telemetry.chaser.isAirborneInVortex &&
-        telemetry.chaser.vehicleSpeedMph > 5;
-      this.gravelGain?.gain.setTargetAtTime(offRoadMoving ? 0.12 : 0, now, 0.08);
+        telemetry.chaser.vehicleSpeedMph > 6;
+      if (this.skidSampleNode) {
+        this.skidSampleNode.playbackRate.setTargetAtTime(
+          0.8 + (telemetry.chaser.vehicleSpeedMph / 85) * 0.5,
+          now,
+          0.1
+        );
+      }
+      this.skidGain?.gain.setTargetAtTime(offRoadMoving ? 0.22 : 0, now, 0.08);
     } else {
       this.engineGain?.gain.setTargetAtTime(0, now, 0.1);
-      this.gravelGain?.gain.setTargetAtTime(0, now, 0.1);
+      this.skidGain?.gain.setTargetAtTime(0, now, 0.1);
     }
 
-    // Subtle Civil Defense Siren sweep when storm is active & close
-    if (isPlaying && (telemetry.chaser.inDangerZone || telemetry.chaser.distanceToTornadoMiles < 1.2)) {
-      const lfo = 0.88 + 0.16 * Math.sin(now * 0.9);
+    // Civil Defense Tornado Siren sweep
+    if (isPlaying && (telemetry.chaser.inDangerZone || telemetry.chaser.distanceToTornadoMiles < 1.25)) {
+      const lfo = 0.86 + 0.18 * Math.sin(now * 0.9);
       this.sirenOscA?.frequency.setTargetAtTime(420 * lfo, now, 0.1);
       this.sirenOscB?.frequency.setTargetAtTime(530 * lfo, now, 0.1);
       this.sirenGain?.gain.setTargetAtTime(
-        telemetry.chaser.inDangerZone ? 0.035 : 0.015,
+        telemetry.chaser.inDangerZone ? 0.045 : 0.018,
         now,
         0.2
       );
@@ -224,27 +310,76 @@ export class StormAudioService {
     }
   }
 
-  public triggerThunder(intensity = 0.7): void {
+  public triggerDebrisImpact(): void {
+    if (!this.ctx || !this.masterGain || !this.impactBuffer || this.muted) return;
+    const src = this.ctx.createBufferSource();
+    src.buffer = this.impactBuffer;
+    src.playbackRate.value = 0.75 + Math.random() * 0.45;
+    const gain = this.ctx.createGain();
+    gain.gain.value = 0.24;
+    src.connect(gain);
+    gain.connect(this.masterGain);
+    src.start();
+  }
+
+  public triggerShutterClick(): void {
     if (!this.ctx || !this.masterGain || !this.noiseBuffer || this.muted) return;
     const now = this.ctx.currentTime;
     const src = this.ctx.createBufferSource();
     src.buffer = this.noiseBuffer;
 
     const filter = this.ctx.createBiquadFilter();
-    filter.type = 'lowpass';
-    filter.frequency.setValueAtTime(190, now);
-    filter.frequency.exponentialRampToValueAtTime(55, now + 1.6);
+    filter.type = 'highpass';
+    filter.frequency.value = 2200;
 
     const gain = this.ctx.createGain();
-    gain.gain.setValueAtTime(0.01, now);
-    gain.gain.linearRampToValueAtTime(0.32 * intensity, now + 0.08);
-    gain.gain.exponentialRampToValueAtTime(0.001, now + 1.8);
+    gain.gain.setValueAtTime(0.32, now);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.045);
 
     src.connect(filter);
     filter.connect(gain);
     gain.connect(this.masterGain);
     src.start(now);
-    src.stop(now + 1.85);
+    src.stop(now + 0.05);
+  }
+
+  public triggerThunder(intensity = 0.8): void {
+    if (!this.ctx || !this.masterGain || !this.noiseBuffer || this.muted) return;
+    const now = this.ctx.currentTime;
+
+    // Sharp initial lightning crack
+    const crack = this.ctx.createBufferSource();
+    crack.buffer = this.noiseBuffer;
+    const crackFilter = this.ctx.createBiquadFilter();
+    crackFilter.type = 'bandpass';
+    crackFilter.frequency.value = 950;
+    const crackGain = this.ctx.createGain();
+    crackGain.gain.setValueAtTime(0.28 * intensity, now);
+    crackGain.gain.exponentialRampToValueAtTime(0.001, now + 0.22);
+    crack.connect(crackFilter);
+    crackFilter.connect(crackGain);
+    crackGain.connect(this.masterGain);
+    crack.start(now);
+    crack.stop(now + 0.24);
+
+    // Deep rolling sub-bass thunder tail
+    const roll = this.ctx.createBufferSource();
+    roll.buffer = this.noiseBuffer;
+    const rollFilter = this.ctx.createBiquadFilter();
+    rollFilter.type = 'lowpass';
+    rollFilter.frequency.setValueAtTime(220, now + 0.06);
+    rollFilter.frequency.exponentialRampToValueAtTime(48, now + 2.4);
+
+    const rollGain = this.ctx.createGain();
+    rollGain.gain.setValueAtTime(0.01, now);
+    rollGain.gain.linearRampToValueAtTime(0.45 * intensity, now + 0.14);
+    rollGain.gain.exponentialRampToValueAtTime(0.001, now + 2.5);
+
+    roll.connect(rollFilter);
+    rollFilter.connect(rollGain);
+    rollGain.connect(this.masterGain);
+    roll.start(now);
+    roll.stop(now + 2.55);
   }
 
   public triggerPowerFlash(): void {
@@ -256,13 +391,13 @@ export class StormAudioService {
     osc.frequency.linearRampToValueAtTime(60, now + 0.24);
 
     const gain = this.ctx.createGain();
-    gain.gain.setValueAtTime(0.14, now);
-    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.26);
+    gain.gain.setValueAtTime(0.18, now);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.28);
 
     osc.connect(gain);
     gain.connect(this.masterGain);
     osc.start(now);
-    osc.stop(now + 0.28);
+    osc.stop(now + 0.3);
   }
 
   public triggerProbeDeploy(): void {
@@ -274,7 +409,7 @@ export class StormAudioService {
     osc.frequency.setValueAtTime(990, now + 0.09);
 
     const gain = this.ctx.createGain();
-    gain.gain.setValueAtTime(0.16, now);
+    gain.gain.setValueAtTime(0.18, now);
     gain.gain.exponentialRampToValueAtTime(0.001, now + 0.22);
 
     osc.connect(gain);
@@ -295,7 +430,7 @@ export class StormAudioService {
       osc.frequency.setValueAtTime(freq, t);
 
       const gain = this.ctx.createGain();
-      gain.gain.setValueAtTime(0.18, t);
+      gain.gain.setValueAtTime(0.2, t);
       gain.gain.exponentialRampToValueAtTime(0.001, t + 0.28);
 
       osc.connect(gain);

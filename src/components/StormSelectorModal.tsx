@@ -82,7 +82,7 @@ export const StormSelectorModal: React.FC<StormSelectorModalProps> = ({
 
   // User-customizable Startup Options for the selected storm
   const [launchMode, setLaunchMode] = useState<
-    'historical-replay' | 'free-steer' | 'storm-chaser'
+    'historical-replay' | 'free-steer' | 'storm-chaser' | 'first-person'
   >('historical-replay');
   const [launchMapStyle, setLaunchMapStyle] =
     useState<MapBasemapStyle>('osm-standard');
@@ -140,7 +140,7 @@ export const StormSelectorModal: React.FC<StormSelectorModalProps> = ({
   };
 
   const handleLaunchNow = (
-    overrideMode?: 'historical-replay' | 'free-steer' | 'storm-chaser',
+    overrideMode?: 'historical-replay' | 'free-steer' | 'storm-chaser' | 'first-person',
     overrideStorm?: HistoricalTornado
   ) => {
     const stormToRun = overrideStorm ?? focusedStorm;
@@ -872,12 +872,12 @@ export const StormSelectorModal: React.FC<StormSelectorModalProps> = ({
                 </div>
               </div>
 
-              {/* Option 1: Experience Mode (Historical Track vs Storm Chaser Truck vs Free Steer) */}
+              {/* Option 1: Experience Mode */}
               <div>
                 <label className="mb-1.5 block text-xs font-extrabold uppercase tracking-wider text-slate-300">
                   1. Camera & Driving Mode
                 </label>
-                <div className="grid grid-cols-3 gap-1.5">
+                <div className="grid grid-cols-2 gap-1.5 sm:grid-cols-4">
                   <button
                     onClick={() => setLaunchMode('historical-replay')}
                     className={`flex flex-col items-start rounded-2xl border p-2.5 text-left transition ${
@@ -888,10 +888,10 @@ export const StormSelectorModal: React.FC<StormSelectorModalProps> = ({
                   >
                     <div className="flex items-center gap-1 text-xs font-black text-white">
                       <Navigation className="h-3.5 w-3.5 text-sky-400" />
-                      3D Map Track
+                      3D Map
                     </div>
                     <span className="mt-1 text-[10px] leading-snug text-slate-300">
-                      Overhead 3D replay along the NOAA GPS path
+                      Overhead NOAA GPS replay
                     </span>
                   </button>
 
@@ -905,10 +905,27 @@ export const StormSelectorModal: React.FC<StormSelectorModalProps> = ({
                   >
                     <div className="flex items-center gap-1 text-xs font-black text-amber-300">
                       <Compass className="h-3.5 w-3.5 text-amber-400" />
-                      Storm Chaser
+                      Drive Truck
                     </div>
                     <span className="mt-1 text-[10px] leading-snug text-slate-300">
-                      Drive the roads at actual scale & look up at the funnel!
+                      Chase on highways at true scale
+                    </span>
+                  </button>
+
+                  <button
+                    onClick={() => setLaunchMode('first-person')}
+                    className={`flex flex-col items-start rounded-2xl border p-2.5 text-left transition ${
+                      launchMode === 'first-person'
+                        ? 'border-fuchsia-400 bg-fuchsia-500/20 shadow ring-1 ring-fuchsia-400'
+                        : 'border-white/10 bg-slate-800/80'
+                    }`}
+                  >
+                    <div className="flex items-center gap-1 text-xs font-black text-fuchsia-300">
+                      <Sparkles className="h-3.5 w-3.5 text-fuchsia-400" />
+                      1st-Person
+                    </div>
+                    <span className="mt-1 text-[10px] leading-snug text-slate-300">
+                      Gyro look & storm photography
                     </span>
                   </button>
 
@@ -925,7 +942,7 @@ export const StormSelectorModal: React.FC<StormSelectorModalProps> = ({
                       Free Steer
                     </div>
                     <span className="mt-1 text-[10px] leading-snug text-slate-300">
-                      Steer the tornado anywhere with your finger!
+                      Drag tornado path anywhere
                     </span>
                   </button>
                 </div>

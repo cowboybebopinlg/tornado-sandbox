@@ -31,6 +31,7 @@ import { MapLabelSystem } from './MapLabelSystem';
 import { PropPhysicsSystem } from './PropPhysicsSystem';
 import { RoadNetworkSystem } from './RoadNetworkSystem';
 import { StormChaserSystem } from './StormChaserSystem';
+import { StormSkySystem } from './StormSkySystem';
 import { VortexSystem } from './VortexSystem';
 import { WeatherOverlaySystem } from './WeatherOverlaySystem';
 import { WeatherProbeSystem } from './WeatherProbeSystem';
@@ -66,6 +67,7 @@ export class SceneManager {
   private labelSystem!: MapLabelSystem;
   private coneLifespanSystem!: ConeLifespanSystem;
   private chaserSystem!: StormChaserSystem;
+  private skySystem!: StormSkySystem;
   private vortexSystem!: VortexSystem;
   private propSystem!: PropPhysicsSystem;
   private overlaySystem!: WeatherOverlaySystem;
@@ -135,7 +137,7 @@ export class SceneManager {
     // Camera
     const width = container.clientWidth || window.innerWidth;
     const height = container.clientHeight || window.innerHeight;
-    this.camera = new THREE.PerspectiveCamera(50, width / height, 0.5, 320);
+    this.camera = new THREE.PerspectiveCamera(50, width / height, 0.5, 420);
     this.camera.position.set(0, 36, 56);
 
     // Renderer
@@ -170,6 +172,7 @@ export class SceneManager {
     this.labelSystem = new MapLabelSystem(this.scene);
     this.coneLifespanSystem = new ConeLifespanSystem(this.scene);
     this.chaserSystem = new StormChaserSystem(this.scene);
+    this.skySystem = new StormSkySystem(this.scene);
     this.vortexSystem = new VortexSystem(this.scene);
     this.propSystem = new PropPhysicsSystem(this.scene);
     this.overlaySystem = new WeatherOverlaySystem(this.scene);
@@ -515,6 +518,14 @@ export class SceneManager {
 
   public getChaserAutoLook(): boolean {
     return this.chaserSystem.getAutoLookAtTornado();
+  }
+
+  public setChaserGyroEnabled(enabled: boolean) {
+    this.chaserSystem.setGyroEnabled(enabled);
+  }
+
+  public setChaserGyroLook(yawRad: number, pitchRad: number) {
+    this.chaserSystem.setGyroLook(yawRad, pitchRad);
   }
 
   public snapChaserToRoad() {
@@ -912,9 +923,10 @@ export class SceneManager {
 
     if (!this.sandboxMode && this.activeTornado.path.length > 1) {
       if (this.isPlaying) {
-        // In Storm Chaser ground driving mode, slow tornado translation to realistic ~35 MPH pacing
-        // (0.0068/sec vs 0.055/sec in overhead map view) so the 85 MPH pickup can chase & intercept it!
-        const replayRate = this.chaserSystem.isActive() ? 0.0068 : 0.055;
+        // Calibrated cinematic pacing:
+        // - Overhead 3D Map Mode: ~71s per full track at 1.0x (0.014/sec) so cone morphing & radar are easy to study
+        // - Ground Truck / 1st-Person Mode: ~4.3 min per full track at 1.0x (0.0038/sec) for realistic ~20-30 MPH storm motion
+        const replayRate = this.chaserSystem.isActive() ? 0.0038 : 0.014;
         this.replayProgress += dt * replayRate * this.weather.forwardSpeed;
         if (this.replayProgress > 1) this.replayProgress = 0;
         this.onProgressCallback?.(this.replayProgress);
@@ -999,6 +1011,14 @@ export class SceneManager {
     const isMultiVortex = this.activeTornado.stormType
       .toLowerCase()
       .includes('multi-vortex');
+
+    this.skySystem.update(
+      elapsed,
+      this.camera.position,
+      this.weather.timeOfDay,
+      this.weather.efScale,
+      this.lightningLight.intensity
+    );
 
     this.vortexSystem.update(
       elapsed,

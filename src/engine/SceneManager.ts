@@ -17,6 +17,7 @@ import { NoaaRadarService } from '../services/NoaaRadarService';
 import { OverpassMapService } from '../services/OverpassMapService';
 import type {
   ChaserCameraView,
+  ChaserPhotoEntry,
   HistoricalTornado,
   LiveTelemetry,
   RealElevationGrid,
@@ -32,6 +33,7 @@ import { RoadNetworkSystem } from './RoadNetworkSystem';
 import { StormChaserSystem } from './StormChaserSystem';
 import { VortexSystem } from './VortexSystem';
 import { WeatherOverlaySystem } from './WeatherOverlaySystem';
+import { WeatherProbeSystem } from './WeatherProbeSystem';
 
 const TERRAIN_SEGMENTS = 96;
 
@@ -67,11 +69,14 @@ export class SceneManager {
   private vortexSystem!: VortexSystem;
   private propSystem!: PropPhysicsSystem;
   private overlaySystem!: WeatherOverlaySystem;
+  private probeSystem!: WeatherProbeSystem;
 
   // Lighting
   private ambientLight!: THREE.AmbientLight;
   private dirLight!: THREE.DirectionalLight;
   private lightningLight!: THREE.PointLight;
+  private powerFlashLight!: THREE.PointLight;
+  private powerFlashSphere!: THREE.Mesh;
 
   // Simulation State
   private tornadoPos = new THREE.Vector3(0, 0, 0);
@@ -99,19 +104,24 @@ export class SceneManager {
   private telemetryTimer = 0;
   private onProgressCallback?: (progress: number) => void;
   private onTelemetryCallback?: (telemetry: LiveTelemetry) => void;
+  private onAudioEventCallback?: (
+    event: 'thunder' | 'power-flash' | 'probe-intercept'
+  ) => void;
 
   constructor(
     container: HTMLElement,
     initialWeather: WeatherSettings,
     initialTerrain: TerrainSettings,
     onProgress?: (progress: number) => void,
-    onTelemetry?: (telemetry: LiveTelemetry) => void
+    onTelemetry?: (telemetry: LiveTelemetry) => void,
+    onAudioEvent?: (event: 'thunder' | 'power-flash' | 'probe-intercept') => void
   ) {
     this.container = container;
     this.weather = { ...initialWeather };
     this.terrain = { ...initialTerrain };
     this.onProgressCallback = onProgress;
     this.onTelemetryCallback = onTelemetry;
+    this.onAudioEventCallback = onAudioEvent;
 
     this.regionalContext = this.overpassService.buildCuratedRegionalContext(
       this.activeTornado
@@ -163,6 +173,7 @@ export class SceneManager {
     this.vortexSystem = new VortexSystem(this.scene);
     this.propSystem = new PropPhysicsSystem(this.scene);
     this.overlaySystem = new WeatherOverlaySystem(this.scene);
+    this.probeSystem = new WeatherProbeSystem(this.scene);
 
     this.bindEvents();
     this.applyTerrainSettings(this.terrain);
@@ -181,6 +192,20 @@ export class SceneManager {
     this.lightningLight = new THREE.PointLight('#bae6fd', 0, 160);
     this.lightningLight.position.set(0, 34, 0);
     this.scene.add(this.lightningLight);
+
+    // Blue-green electrical transformer arc flash when structures are lifted
+    this.powerFlashLight = new THREE.PointLight('#22d3ee', 0, 56);
+    this.scene.add(this.powerFlashLight);
+
+    const flashGeo = new THREE.SphereGeometry(1.4, 10, 8);
+    const flashMat = new THREE.MeshBasicMaterial({
+      color: '#5eead4',
+      transparent: true,
+      opacity: 0.9,
+    });
+    this.powerFlashSphere = new THREE.Mesh(flashGeo, flashMat);
+    this.powerFlashSphere.visible = false;
+    this.scene.add(this.powerFlashSphere);
   }
 
   /**
@@ -416,6 +441,7 @@ export class SceneManager {
     this.replayProgress = 0;
     this.isPlaying = true;
     this.pathLine.visible = true;
+    this.probeSystem.clearProbe();
 
     void this.updateRealMapTiles();
     void this.updateRegionalRealWorldData(tornado);
@@ -497,6 +523,93 @@ export class SceneManager {
       this.tornadoPos,
       this.sampleHeight
     );
+  }
+
+  public deployWeatherProbe() {
+    if (this.chaserSystem.isActive()) {
+      const pos = this.chaserSystem.getVehiclePosition();
+      this.probeSystem.deployProbe(pos.x, pos.z, this.sampleHeight);
+    } else {
+      // In overhead map mode, drop the probe ahead of the tornado along its current heading
+      const aheadX = THREE.MathUtils.clamp(
+        this.tornadoPos.x + Math.cos(this.tornadoHeading) * 7.5,
+        -48,
+        48
+      );
+      const aheadZ = THREE.MathUtils.clamp(
+        this.tornadoPos.z + Math.sin(this.tornadoHeading) * 7.5,
+        -48,
+        48
+      );
+      this.probeSystem.deployProbe(aheadX, aheadZ, this.sampleHeight);
+    }
+  }
+
+  public clearWeatherProbe() {
+    this.probeSystem.clearProbe();
+  }
+
+  /**
+   * Renders a fresh WebGL frame and composites a stamped Storm Chaser HUD photo card
+   * without requiring `preserveDrawingBuffer: true` on the main WebGL context.
+   */
+  public captureWindshieldPhoto(telemetry: LiveTelemetry): ChaserPhotoEntry | null {
+    this.renderer.render(this.scene, this.camera);
+    const glCanvas = this.renderer.domElement;
+    if (!glCanvas.width || !glCanvas.height) return null;
+
+    const out = document.createElement('canvas');
+    const targetW = Math.min(960, glCanvas.width);
+    const targetH = Math.round((glCanvas.height / glCanvas.width) * targetW);
+    out.width = targetW;
+    out.height = targetH;
+
+    const ctx = out.getContext('2d');
+    if (!ctx) return null;
+
+    ctx.drawImage(glCanvas, 0, 0, targetW, targetH);
+
+    // Bottom HUD telemetry watermark strip
+    const barH = Math.max(46, Math.round(targetH * 0.11));
+    ctx.fillStyle = 'rgba(2, 6, 23, 0.82)';
+    ctx.fillRect(0, targetH - barH, targetW, barH);
+
+    ctx.fillStyle = '#38bdf8';
+    ctx.font = `900 ${Math.max(13, Math.round(barH * 0.34))}px system-ui, sans-serif`;
+    ctx.fillText(
+      `🌪️ ${this.activeTornado.name.toUpperCase()} • EF${this.weather.efScale} • ${telemetry.currentWindMph} MPH`,
+      16,
+      targetH - barH + Math.round(barH * 0.44)
+    );
+
+    const gpsLabel = GeoProjection.formatGps(
+      telemetry.currentLat,
+      telemetry.currentLon
+    );
+    ctx.fillStyle = '#cbd5e1';
+    ctx.font = `700 ${Math.max(11, Math.round(barH * 0.25))}px ui-monospace, monospace`;
+    ctx.fillText(
+      `GPS ${gpsLabel} • RANGE ${telemetry.chaser.active ? telemetry.chaser.distanceToTornadoMiles : 0} MI • CONE ${telemetry.funnelWidthYards} YDS`,
+      16,
+      targetH - barH + Math.round(barH * 0.78)
+    );
+
+    const dataUrl = out.toDataURL('image/jpeg', 0.84);
+    return {
+      id: `photo-${Date.now()}`,
+      dataUrl,
+      stormName: this.activeTornado.name,
+      efRating: this.weather.efScale,
+      windMph: telemetry.currentWindMph,
+      distanceMiles: telemetry.chaser.active
+        ? telemetry.chaser.distanceToTornadoMiles
+        : 0,
+      gpsLabel,
+      timestamp: new Date().toLocaleTimeString([], {
+        hour: '2-digit',
+        minute: '2-digit',
+      }),
+    };
   }
 
   /**
@@ -878,6 +991,14 @@ export class SceneManager {
     }
 
     const isChaserGroundScale = this.chaserSystem.isActive();
+    const wedgeFactor = THREE.MathUtils.clamp(
+      (currentConeWidthYards - 160) / 1850,
+      0.05,
+      1.0
+    );
+    const isMultiVortex = this.activeTornado.stormType
+      .toLowerCase()
+      .includes('multi-vortex');
 
     this.vortexSystem.update(
       elapsed,
@@ -885,7 +1006,9 @@ export class SceneManager {
       widthScale,
       damageRadius,
       this.weather,
-      isChaserGroundScale
+      isChaserGroundScale,
+      wedgeFactor,
+      isMultiVortex
     );
 
     this.overlaySystem.update(
@@ -906,6 +1029,28 @@ export class SceneManager {
       this.terrain,
       isChaserGroundScale
     );
+
+    if (damageCounts.powerFlashPos) {
+      this.powerFlashLight.intensity = 34;
+      this.powerFlashLight.position.set(
+        damageCounts.powerFlashPos.x,
+        damageCounts.powerFlashPos.y + 3.0,
+        damageCounts.powerFlashPos.z
+      );
+      this.powerFlashSphere.position.set(
+        damageCounts.powerFlashPos.x,
+        damageCounts.powerFlashPos.y + 1.2,
+        damageCounts.powerFlashPos.z
+      );
+      this.powerFlashSphere.visible = true;
+      this.powerFlashSphere.scale.setScalar(isChaserGroundScale ? 0.45 : 1.0);
+      this.onAudioEventCallback?.('power-flash');
+    } else {
+      this.powerFlashLight.intensity *= 0.8;
+      if (this.powerFlashLight.intensity < 1.5) {
+        this.powerFlashSphere.visible = false;
+      }
+    }
 
     const chaserTelemetry = this.chaserSystem.update(
       dt,
@@ -929,35 +1074,54 @@ export class SceneManager {
         28,
         this.tornadoPos.z + (Math.random() - 0.5) * 24
       );
+      this.onAudioEventCallback?.('thunder');
     } else {
       this.lightningLight.intensity *= 0.78;
+    }
+
+    const baseMphByEf = [75, 100, 125, 155, 190, 265];
+    const baseMph = !this.sandboxMode
+      ? this.activeTornado.maxWindMph * (0.78 + 0.22 * pathIntensity)
+      : baseMphByEf[this.weather.efScale] ?? 150;
+    const jitter = Math.sin(elapsed * 7.3) * 4;
+    const liveWindMph = Math.round(Math.max(55, baseMph + jitter));
+    const livePressureMb = Math.round(
+      1005 - this.weather.efScale * 18 * pathIntensity
+    );
+
+    const probeResult = this.probeSystem.update(
+      elapsed,
+      this.tornadoPos,
+      damageRadius,
+      liveWindMph,
+      livePressureMb,
+      isChaserGroundScale
+    );
+    if (probeResult.justIntercepted) {
+      this.onAudioEventCallback?.('probe-intercept');
     }
 
     this.telemetryTimer += dt;
     if (this.telemetryTimer > 0.12 && this.onTelemetryCallback) {
       this.telemetryTimer = 0;
-      const baseMphByEf = [75, 100, 125, 155, 190, 265];
-      const baseMph = !this.sandboxMode
-        ? this.activeTornado.maxWindMph * (0.78 + 0.22 * pathIntensity)
-        : baseMphByEf[this.weather.efScale] ?? 150;
-      const jitter = Math.sin(elapsed * 7.3) * 4;
-      const currentWindMph = Math.round(Math.max(55, baseMph + jitter));
       const funnelWidthYards = !this.sandboxMode
         ? currentConeWidthYards
         : Math.round(widthScale * 1150);
-      const pressureMb = Math.round(
-        1005 - this.weather.efScale * 18 * pathIntensity
-      );
       const elevationFeet = this.sampleElevationFeet(
         this.tornadoPos.x,
         this.tornadoPos.z
       );
 
       this.onTelemetryCallback({
-        currentWindMph,
+        currentWindMph: liveWindMph,
         funnelWidthYards,
-        ...damageCounts,
-        pressureMb,
+        destroyedCount: damageCounts.destroyedCount,
+        totalProps: damageCounts.totalProps,
+        housesHit: damageCounts.housesHit,
+        barnsHit: damageCounts.barnsHit,
+        treesHit: damageCounts.treesHit,
+        towersHit: damageCounts.towersHit,
+        pressureMb: livePressureMb,
         currentLat,
         currentLon,
         nearestLandmark,
@@ -975,6 +1139,8 @@ export class SceneManager {
         radarStationId: this.activeTornado.nexrad.stationId,
         hasRealNexradLoaded: this.hasRealNexradLoaded,
         chaser: chaserTelemetry,
+        probe: probeResult.telemetry,
+        powerFlashActive: this.powerFlashLight.intensity > 3,
       });
     }
   }

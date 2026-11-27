@@ -240,6 +240,33 @@ export interface StormChaserTelemetry {
   altitudeFeetAGL: number;
 }
 
+/**
+ * Live telemetry for a deployed "Turtle / Dorothy" armored ground weather probe.
+ */
+export interface ProbeDeploymentTelemetry {
+  deployed: boolean;
+  intercepted: boolean;
+  distanceToProbeMiles: number;
+  peakProbeWindMph: number;
+  lowestProbePressureMb: number;
+  maxUpdraftMph: number;
+  interceptCount: number;
+}
+
+/**
+ * Snapshot entry saved in the Storm Chaser Photo & Radar Scrapbook (`localStorage`).
+ */
+export interface ChaserPhotoEntry {
+  id: string;
+  dataUrl: string;
+  stormName: string;
+  efRating: number;
+  windMph: number;
+  distanceMiles: number;
+  gpsLabel: string;
+  timestamp: string;
+}
+
 export interface LiveTelemetry {
   currentWindMph: number;
   funnelWidthYards: number;
@@ -263,4 +290,8 @@ export interface LiveTelemetry {
   hasRealNexradLoaded: boolean;
   /** Live Storm Chaser vehicle telemetry when driving the roads at actual scale. */
   chaser: StormChaserTelemetry;
+  /** Live deployable weather probe ("Turtle" pod) intercept telemetry. */
+  probe: ProbeDeploymentTelemetry;
+  /** True during an electrical transformer power flash arc burst. */
+  powerFlashActive: boolean;
 }

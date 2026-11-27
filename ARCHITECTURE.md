@@ -11,7 +11,8 @@
 flowchart TD
   subgraph React_UI ["React Material 3 Mobile & Game UI (src/components/)"]
     App["App.tsx (Root State Synchronizer)"]
-    Modal["StormSelectorModal.tsx (3D Turnstile & Dossier Launchpad)"]
+    Modal["StormSelectorModal.tsx (3D Turnstile, US Map & Custom Builder)"]
+    Scrapbook["ScrapbookModal.tsx (Stamped Photo Gallery)"]
     Drawer["ControlDrawer.tsx (Map/Learning Dock & Arcade Driving HUD)"]
     HUD["TopTelemetryHud.tsx (Location Pill & Right-Edge Map FABs)"]
     Slider["MaterialSlider.tsx (Reusable M3 Touch Slider)"]
@@ -22,20 +23,22 @@ flowchart TD
     Data["historicalTornadoes.ts (15 NOAA Storms, Dossiers & Cone Profiles)"]
   end
 
-  subgraph Services ["Zero-API-Key Geospatial & Weather Services (src/services/)"]
+  subgraph Services ["Zero-API-Key Geospatial, Weather & Audio Services (src/services/)"]
     Geo["GeoProjection.ts (Web Mercator EPSG:3857 & WGS84 Math)"]
     Tiles["MapTileService.ts (OSM / CARTO / Esri Tile Mosaic)"]
     DEM["ElevationTileService.ts (AWS Terrarium USGS/SRTM DEM)"]
     OSM["OverpassMapService.ts (Live OSM Highways, Buildings & Towers)"]
     NEXRAD["NoaaRadarService.ts (Historical NOAA/IEM WMS-T Radar Scans)"]
+    Audio["StormAudioService.ts (Procedural Web Audio Engine, Wind & Sirens)"]
   end
 
   subgraph Engine ["Three.js 3D Simulation Engine (src/engine/)"]
-    SM["SceneManager.ts (Scene Facade & Scale Orchestrator)"]
-    Vortex["VortexSystem.ts (GLSL Funnel, Wall Cloud & Rain)"]
+    SM["SceneManager.ts (Scene Facade, Power Flashes & Photo Capture)"]
+    Vortex["VortexSystem.ts (GLSL Rope-to-Wedge Funnel & Multi-Vortex Sub-Funnels)"]
     Road["RoadNetworkSystem.ts (3D Highways, Curbs & Surface Queries)"]
     Cone["ConeLifespanSystem.ts (3D Variable-Width Cone Swath Envelope)"]
     Chaser["StormChaserSystem.ts (Multi-Node Pickup GLB, Physics & Vortex Lift)"]
+    Probe["WeatherProbeSystem.ts (Deployable Turtle Pod & Core Telemetry)"]
     Props["PropPhysicsSystem.ts (OSM Footprints & EF Lift Thresholds)"]
     Overlay["WeatherOverlaySystem.ts (3D NEXRAD Drape, Hook Disc & Wind Arrows)"]
     Labels["MapLabelSystem.ts (3D Town Landmark & Highway Shield Sprites)"]
@@ -43,7 +46,9 @@ flowchart TD
   end
 
   App --> Modal
+  App --> Scrapbook
   App --> Drawer
+  App --> Audio
   Drawer --> HUD
   Drawer --> Slider
   App --> SM
@@ -51,6 +56,7 @@ flowchart TD
   SM --> Road
   SM --> Cone
   SM --> Chaser
+  SM --> Probe
   SM --> Props
   SM --> Overlay
   SM --> Labels

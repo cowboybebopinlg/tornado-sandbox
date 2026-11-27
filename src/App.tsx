@@ -4,11 +4,14 @@
 
 import { useEffect, useRef, useState } from 'react';
 import { ControlDrawer } from './components/ControlDrawer';
+import { ScrapbookModal } from './components/ScrapbookModal';
 import { StormSelectorModal } from './components/StormSelectorModal';
 import { HISTORICAL_TORNADOES } from './data/historicalTornadoes';
 import { SceneManager } from './engine/SceneManager';
+import { StormAudioService } from './services/StormAudioService';
 import type {
   ChaserCameraView,
+  ChaserPhotoEntry,
   HistoricalTornado,
   LiveTelemetry,
   SimulationLaunchConfig,
@@ -39,15 +42,32 @@ const INITIAL_TERRAIN: TerrainSettings = {
 };
 
 const INITIAL_OVERLAY: WeatherOverlayMode = 'none';
+const SCRAPBOOK_STORAGE_KEY = 'tornado_scrapbook_v1';
+
+function loadSavedPhotos(): ChaserPhotoEntry[] {
+  try {
+    const raw = localStorage.getItem(SCRAPBOOK_STORAGE_KEY);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed) ? (parsed as ChaserPhotoEntry[]) : [];
+  } catch {
+    return [];
+  }
+}
 
 export function App() {
   const mountRef = useRef<HTMLDivElement>(null);
   const engineRef = useRef<SceneManager | null>(null);
+  const audioRef = useRef<StormAudioService | null>(null);
 
   const [selectedTornado, setSelectedTornado] = useState<HistoricalTornado>(
     HISTORICAL_TORNADOES[0]
   );
   const [isSelectorOpen, setIsSelectorOpen] = useState(true);
+  const [isScrapbookOpen, setIsScrapbookOpen] = useState(false);
+  const [isMuted, setIsMuted] = useState(false);
+  const [photos, setPhotos] = useState<ChaserPhotoEntry[]>(loadSavedPhotos);
+  const [photoToast, setPhotoToast] = useState<string | null>(null);
   const [hasLaunchedOnce, setHasLaunchedOnce] = useState(false);
   const [progress, setProgress] = useState(0);
   const [isPlaying, setIsPlaying] = useState(true);
@@ -98,16 +118,34 @@ export function App() {
       isAirborneInVortex: false,
       altitudeFeetAGL: 0,
     },
+    probe: {
+      deployed: false,
+      intercepted: false,
+      distanceToProbeMiles: 0,
+      peakProbeWindMph: 0,
+      lowestProbePressureMb: 1013,
+      maxUpdraftMph: 0,
+      interceptCount: 0,
+    },
+    powerFlashActive: false,
   });
 
   useEffect(() => {
     if (!mountRef.current) return;
+    const audio = new StormAudioService();
+    audioRef.current = audio;
+
     const engine = new SceneManager(
       mountRef.current,
       INITIAL_WEATHER,
       INITIAL_TERRAIN,
       (p) => setProgress(p),
-      (t) => setTelemetry(t)
+      (t) => setTelemetry(t),
+      (evt) => {
+        if (evt === 'thunder') audio.triggerThunder(0.75);
+        else if (evt === 'power-flash') audio.triggerPowerFlash();
+        else if (evt === 'probe-intercept') audio.triggerProbeIntercept();
+      }
     );
     engine.loadHistoricalTornado(HISTORICAL_TORNADOES[0]);
     engine.setWeatherOverlay(INITIAL_OVERLAY);
@@ -116,10 +154,25 @@ export function App() {
     return () => {
       engine.dispose();
       engineRef.current = null;
+      audio.dispose();
+      audioRef.current = null;
     };
   }, []);
 
+  useEffect(() => {
+    audioRef.current?.updateTelemetry(telemetry, isPlaying);
+  }, [telemetry, isPlaying]);
+
+  useEffect(() => {
+    try {
+      localStorage.setItem(SCRAPBOOK_STORAGE_KEY, JSON.stringify(photos));
+    } catch {
+      // Ignore storage quota errors cleanly
+    }
+  }, [photos]);
+
   const handleStartSimulation = (config: SimulationLaunchConfig) => {
+    audioRef.current?.unlock();
     const { tornado } = config;
     setSelectedTornado(tornado);
     setHasLaunchedOnce(true);
@@ -216,18 +269,59 @@ export function App() {
     engineRef.current?.setWeatherOverlay(mode);
   };
 
+  const handleToggleMute = () => {
+    audioRef.current?.unlock();
+    const next = !isMuted;
+    setIsMuted(next);
+    audioRef.current?.setMuted(next);
+  };
+
+  const handleDeployProbe = () => {
+    audioRef.current?.unlock();
+    engineRef.current?.deployWeatherProbe();
+    audioRef.current?.triggerProbeDeploy();
+  };
+
+  const handleSnapPhoto = () => {
+    const entry = engineRef.current?.captureWindshieldPhoto(telemetry);
+    if (!entry) return;
+    setPhotos((prev) => [entry, ...prev].slice(0, 12));
+    setPhotoToast(`Saved snapshot of ${entry.stormName}!`);
+    window.setTimeout(() => setPhotoToast(null), 2400);
+  };
+
   return (
-    <div className="relative h-full w-full overflow-hidden bg-slate-950">
+    <div
+      className="relative h-full w-full overflow-hidden bg-slate-950"
+      onPointerDown={() => audioRef.current?.unlock()}
+    >
       {/* Fullscreen 3D Viewport */}
       <div ref={mountRef} className="h-full w-full" />
 
-      {/* Stage 1 & 2: Netflix-Style Turnstile Browser & Historical Dossier Launchpad */}
+      {photoToast && (
+        <div className="pointer-events-none fixed top-20 left-1/2 z-50 -translate-x-1/2 rounded-2xl border border-fuchsia-400/50 bg-slate-900/95 px-4 py-2 text-xs font-black text-fuchsia-200 shadow-2xl">
+          📸 {photoToast}
+        </div>
+      )}
+
+      {/* Stage 1 & 2: Netflix-Style Turnstile Browser, U.S. Map & Custom Outbreak Builder */}
       <StormSelectorModal
         isOpen={isSelectorOpen}
         currentTornado={selectedTornado}
         canDismiss={hasLaunchedOnce}
         onStartSimulation={handleStartSimulation}
         onClose={() => setIsSelectorOpen(false)}
+      />
+
+      {/* Storm Chaser Photo & Radar Scrapbook */}
+      <ScrapbookModal
+        isOpen={isScrapbookOpen}
+        photos={photos}
+        onClose={() => setIsScrapbookOpen(false)}
+        onDeletePhoto={(id) =>
+          setPhotos((prev) => prev.filter((p) => p.id !== id))
+        }
+        onClearAll={() => setPhotos([])}
       />
 
       {/* Stage 3: Interactive 3D HUD, Storm Chaser Driving Dashboard & Slim Bottom Dock */}
@@ -266,6 +360,12 @@ export function App() {
         onChangeOverlay={handleOverlayChange}
         telemetry={telemetry}
         onResetTown={() => engineRef.current?.resetProps()}
+        isMuted={isMuted}
+        photoCount={photos.length}
+        onToggleMute={handleToggleMute}
+        onOpenScrapbook={() => setIsScrapbookOpen(true)}
+        onDeployProbe={handleDeployProbe}
+        onSnapPhoto={handleSnapPhoto}
       />
     </div>
   );

@@ -11,6 +11,7 @@
 
 import React from 'react';
 import {
+  Camera,
   ChevronDown,
   Crosshair,
   Globe,
@@ -19,6 +20,8 @@ import {
   Radar,
   RotateCcw,
   Trees,
+  Volume2,
+  VolumeX,
 } from 'lucide-react';
 import { EF_SCALE_GUIDE } from '../data/historicalTornadoes';
 import type {
@@ -36,6 +39,10 @@ export interface TopTelemetryHudProps {
   telemetry: LiveTelemetry;
   mapStyle: MapBasemapStyle;
   overlayMode: WeatherOverlayMode;
+  isMuted: boolean;
+  photoCount: number;
+  onToggleMute: () => void;
+  onOpenScrapbook: () => void;
   onOpenStormSelector: () => void;
   onRecenterCamera: () => void;
   onCycleMapStyle: () => void;
@@ -51,6 +58,10 @@ export const TopTelemetryHud: React.FC<TopTelemetryHudProps> = ({
   telemetry,
   mapStyle,
   overlayMode,
+  isMuted,
+  photoCount,
+  onToggleMute,
+  onOpenScrapbook,
   onOpenStormSelector,
   onRecenterCamera,
   onCycleMapStyle,
@@ -189,6 +200,41 @@ export const TopTelemetryHud: React.FC<TopTelemetryHudProps> = ({
         >
           <RotateCcw className="h-4 w-4" />
           <span className="text-[8px] font-black uppercase">Reset</span>
+        </button>
+
+        {/* 5. Sound Mute / Unmute FAB */}
+        <button
+          onClick={onToggleMute}
+          title={isMuted ? 'Unmute Storm Audio' : 'Mute Storm Audio'}
+          className={`pointer-events-auto flex h-11 w-11 flex-col items-center justify-center rounded-2xl border shadow-xl backdrop-blur-xl transition active:scale-90 ${
+            isMuted
+              ? 'border-white/15 bg-slate-900/90 text-slate-400'
+              : 'border-emerald-400/40 bg-slate-900/90 text-emerald-300'
+          }`}
+        >
+          {isMuted ? (
+            <VolumeX className="h-4 w-4" />
+          ) : (
+            <Volume2 className="h-4 w-4" />
+          )}
+          <span className="text-[8px] font-black uppercase">
+            {isMuted ? 'Muted' : 'Audio'}
+          </span>
+        </button>
+
+        {/* 6. Storm Chaser Photo Scrapbook FAB */}
+        <button
+          onClick={onOpenScrapbook}
+          title="Open Storm Chaser Photo Scrapbook"
+          className="pointer-events-auto relative flex h-11 w-11 flex-col items-center justify-center rounded-2xl border border-white/15 bg-slate-900/90 text-fuchsia-300 shadow-xl backdrop-blur-xl transition hover:bg-slate-800 active:scale-90"
+        >
+          <Camera className="h-4 w-4" />
+          <span className="text-[8px] font-black uppercase">Photos</span>
+          {photoCount > 0 && (
+            <span className="absolute -top-1 -right-1 flex h-4 min-w-[16px] items-center justify-center rounded-full bg-fuchsia-500 px-1 text-[9px] font-black text-white shadow">
+              {photoCount}
+            </span>
+          )}
         </button>
       </aside>
     </>

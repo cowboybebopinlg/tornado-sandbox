@@ -82,6 +82,12 @@ interface Props {
   onChangeOverlay: (mode: WeatherOverlayMode) => void;
   telemetry: LiveTelemetry;
   onResetTown: () => void;
+  isMuted: boolean;
+  photoCount: number;
+  onToggleMute: () => void;
+  onOpenScrapbook: () => void;
+  onDeployProbe: () => void;
+  onSnapPhoto: () => void;
 }
 
 type ActivePanel = 'none' | 'learn' | 'lab' | 'layers';
@@ -129,6 +135,12 @@ export const ControlDrawer: React.FC<Props> = ({
   onChangeOverlay,
   telemetry,
   onResetTown,
+  isMuted,
+  photoCount,
+  onToggleMute,
+  onOpenScrapbook,
+  onDeployProbe,
+  onSnapPhoto,
 }) => {
   const [openPanel, setOpenPanel] = useState<ActivePanel>('none');
 
@@ -180,6 +192,10 @@ export const ControlDrawer: React.FC<Props> = ({
         telemetry={telemetry}
         mapStyle={terrain.mapStyle}
         overlayMode={overlayMode}
+        isMuted={isMuted}
+        photoCount={photoCount}
+        onToggleMute={onToggleMute}
+        onOpenScrapbook={onOpenScrapbook}
         onOpenStormSelector={onOpenStormSelector}
         onRecenterCamera={onRecenterCamera}
         onCycleMapStyle={handleCycleMapStyle}
@@ -192,6 +208,21 @@ export const ControlDrawer: React.FC<Props> = ({
          ===================================================================== */}
       {isChaserMode && (
         <div className="pointer-events-none fixed inset-x-0 bottom-0 z-30 flex flex-col items-center p-2.5 sm:p-4">
+          {/* Weather Probe "Inside the Vortex" Telemetry Badge */}
+          {telemetry.probe.intercepted && (
+            <div className="pointer-events-auto mb-2 flex flex-wrap items-center justify-center gap-2 rounded-2xl border border-emerald-300/60 bg-emerald-950/90 px-3.5 py-1.5 text-[11px] font-black text-emerald-200 shadow-2xl">
+              <span>🏆 PROBE INSIDE THE VORTEX!</span>
+              <span className="text-white">
+                Peak Wind: {telemetry.probe.peakProbeWindMph} MPH
+              </span>
+              <span className="text-sky-300">
+                Min Baro: {telemetry.probe.lowestProbePressureMb} mb
+              </span>
+              <span className="text-amber-300">
+                Updraft: {telemetry.probe.maxUpdraftMph} MPH
+              </span>
+            </div>
+          )}
           {/* Airborne in Tornado Vortex Banner OR Danger Zone Alert Banner */}
           {telemetry.chaser.isAirborneInVortex ? (
             <div className="pointer-events-auto mb-2 flex flex-wrap items-center justify-center gap-2.5 rounded-2xl border-2 border-fuchsia-300 bg-gradient-to-r from-fuchsia-600 via-purple-600 to-rose-600 px-4 py-2 text-xs font-black text-white shadow-[0_0_30px_rgba(232,121,249,0.75)]">
@@ -252,6 +283,30 @@ export const ControlDrawer: React.FC<Props> = ({
               </div>
 
               <div className="flex flex-wrap items-center gap-1.5">
+                {/* Deploy Weather Probe ("Turtle" Pod) */}
+                <button
+                  onClick={onDeployProbe}
+                  className={`flex items-center gap-1 rounded-xl px-2.5 py-1 text-[11px] font-black transition active:scale-95 ${
+                    telemetry.probe.intercepted
+                      ? 'bg-emerald-400 text-slate-950 shadow'
+                      : telemetry.probe.deployed
+                      ? 'bg-sky-500/25 text-sky-200 ring-1 ring-sky-400'
+                      : 'bg-orange-500/20 text-orange-300 ring-1 ring-orange-400/40 hover:bg-orange-500/30'
+                  }`}
+                  title="Drop Armored Weather Probe Ahead of Tornado"
+                >
+                  📡 {telemetry.probe.deployed ? 'Re-Drop Probe' : 'Drop Probe'}
+                </button>
+
+                {/* Snap Windshield / Chaser Photo */}
+                <button
+                  onClick={onSnapPhoto}
+                  className="flex items-center gap-1 rounded-xl bg-fuchsia-500/20 px-2.5 py-1 text-[11px] font-black text-fuchsia-200 ring-1 ring-fuchsia-400/40 transition hover:bg-fuchsia-500/30 active:scale-95"
+                  title="Snap Stamped Storm Chaser Photo"
+                >
+                  📸 Snap
+                </button>
+
                 {/* 1st-Person Dash vs 3rd-Person Truck Toggle */}
                 <div className="flex rounded-xl bg-slate-900 p-0.5 ring-1 ring-white/10">
                   <button

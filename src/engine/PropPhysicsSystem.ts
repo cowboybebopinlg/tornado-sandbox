@@ -46,6 +46,8 @@ export interface PropDamageCounts {
   barnsHit: number;
   treesHit: number;
   towersHit: number;
+  /** World-space position of a newly lifted structure (house/barn/tower) to trigger a transformer power flash. */
+  powerFlashPos: THREE.Vector3 | null;
 }
 
 export class PropPhysicsSystem {
@@ -255,6 +257,7 @@ export class PropPhysicsSystem {
     let barnsHit = 0;
     let treesHit = 0;
     let towersHit = 0;
+    let powerFlashPos: THREE.Vector3 | null = null;
 
     for (let i = 0; i < TOTAL_PROP_POOL; i++) {
       const p = this.props[i];
@@ -272,6 +275,9 @@ export class PropPhysicsSystem {
 
       if (!p.isAirborne && dist < damageRadius * dragFactor && efScale >= p.minEfToLift) {
         p.isAirborne = true;
+        if (!powerFlashPos && (p.category === 'house' || p.category === 'barn' || p.category === 'tower')) {
+          powerFlashPos = p.basePos.clone();
+        }
       }
 
       if (p.isAirborne) {
@@ -318,6 +324,7 @@ export class PropPhysicsSystem {
       barnsHit,
       treesHit,
       towersHit,
+      powerFlashPos,
     };
   }
 }

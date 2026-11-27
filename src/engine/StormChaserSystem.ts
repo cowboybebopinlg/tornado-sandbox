@@ -910,4 +910,8 @@ export class StormChaserSystem {
       altitudeFeetAGL,
     };
   }
+
+  public getVehiclePosition(): THREE.Vector3 {
+    return this.vehiclePos.clone();
+  }
 }

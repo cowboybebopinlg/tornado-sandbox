@@ -26,8 +26,10 @@ import {
   Hand,
   Info,
   Layers,
+  Map,
   MapPin,
   Navigation,
+  Pencil,
   Play,
   Radar,
   ShieldAlert,
@@ -47,6 +49,8 @@ import type {
   SimulationLaunchConfig,
   WeatherOverlayMode,
 } from '../types/sandbox';
+import { CustomOutbreakBuilder } from './CustomOutbreakBuilder';
+import { UsStormMapSelector } from './UsStormMapSelector';
 
 export interface StormSelectorModalProps {
   isOpen: boolean;
@@ -71,8 +75,9 @@ export const StormSelectorModal: React.FC<StormSelectorModalProps> = ({
     return idx >= 0 ? idx : 0;
   });
 
-  // 'turnstile' = Netflix coverflow browser; 'detail' = In-depth dossier & startup options sheet
-  const [viewStage, setViewStage] = useState<'turnstile' | 'detail'>('turnstile');
+  // 'turnstile' = Netflix coverflow; 'us-map' = US Tornado Alley map; 'custom' = Draw-your-own storm; 'detail' = Dossier & Launchpad
+  const [viewStage, setViewStage] = useState<'turnstile' | 'us-map' | 'custom' | 'detail'>('turnstile');
+  const [customStormOverride, setCustomStormOverride] = useState<HistoricalTornado | null>(null);
   const [dossierTab, setDossierTab] = useState<'overview' | 'timeline' | 'radar'>('overview');
 
   // User-customizable Startup Options for the selected storm
@@ -106,7 +111,8 @@ export const StormSelectorModal: React.FC<StormSelectorModalProps> = ({
     filteredStorms.length - 1,
     Math.max(0, activeIndex)
   );
-  const focusedStorm = filteredStorms[safeIndex] ?? HISTORICAL_TORNADOES[0];
+  const focusedStorm =
+    customStormOverride ?? filteredStorms[safeIndex] ?? HISTORICAL_TORNADOES[0];
   const efMeta = EF_SCALE_GUIDE[focusedStorm.efRating] ?? EF_SCALE_GUIDE[3];
 
   const handleStepCard = (delta: number) => {
@@ -134,14 +140,16 @@ export const StormSelectorModal: React.FC<StormSelectorModalProps> = ({
   };
 
   const handleLaunchNow = (
-    overrideMode?: 'historical-replay' | 'free-steer' | 'storm-chaser'
+    overrideMode?: 'historical-replay' | 'free-steer' | 'storm-chaser',
+    overrideStorm?: HistoricalTornado
   ) => {
+    const stormToRun = overrideStorm ?? focusedStorm;
     onStartSimulation({
-      tornado: focusedStorm,
+      tornado: stormToRun,
       mode: overrideMode ?? launchMode,
       mapStyle: launchMapStyle,
       overlayMode: launchOverlay,
-      timeOfDay: computeInitialTimeOfDay(focusedStorm),
+      timeOfDay: computeInitialTimeOfDay(stormToRun),
       playbackSpeed: launchSpeed,
       useRealElevation,
       show3DRoads,
@@ -184,7 +192,10 @@ export const StormSelectorModal: React.FC<StormSelectorModalProps> = ({
         <div className="flex items-center gap-3">
           {viewStage === 'detail' ? (
             <button
-              onClick={() => setViewStage('turnstile')}
+              onClick={() => {
+                setCustomStormOverride(null);
+                setViewStage('turnstile');
+              }}
               className="flex items-center gap-1.5 rounded-xl bg-slate-800 px-3 py-1.5 text-xs font-black text-sky-300 hover:bg-slate-700 active:scale-95"
             >
               <ArrowLeft className="h-4 w-4" />
@@ -200,42 +211,88 @@ export const StormSelectorModal: React.FC<StormSelectorModalProps> = ({
                   TORNADO ALLEY 3D • HISTORICAL ARCHIVE
                 </h1>
                 <p className="hidden text-[11px] font-medium text-slate-400 sm:block">
-                  Spin the turnstile and select a storm card to open its historical dossier & 3D launchpad
+                  Spin the turnstile, explore the U.S. map, or build your own outbreak
                 </p>
               </div>
             </div>
           )}
         </div>
 
-        {/* Category Filter Shelf Pills (Only in Turnstile View) */}
-        {viewStage === 'turnstile' && (
-          <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar">
-            {(
-              [
-                { id: 'all', label: 'All 15 Famous Storms' },
-                { id: 'ef5', label: 'EF5 Monsters' },
-                { id: 'mega-wedge', label: '1+ Mile Mega-Wedges' },
-                { id: 'night', label: 'Night Chasers' },
-              ] as { id: FilterShelf; label: string }[]
-            ).map((shelf) => {
-              const active = activeShelf === shelf.id;
-              return (
-                <button
-                  key={shelf.id}
-                  onClick={() => {
-                    setActiveShelf(shelf.id);
-                    setActiveIndex(0);
-                  }}
-                  className={`rounded-full px-3 py-1 text-xs font-extrabold transition ${
-                    active
-                      ? 'bg-sky-400 text-slate-950 shadow'
-                      : 'bg-slate-800/90 text-slate-300 hover:bg-slate-700'
-                  }`}
-                >
-                  {shelf.label}
-                </button>
-              );
-            })}
+        {/* View Mode Switcher (Turnstile | U.S. Map | Custom Outbreak) */}
+        {viewStage !== 'detail' && (
+          <div className="flex flex-wrap items-center gap-1.5">
+            <div className="flex rounded-xl bg-slate-900 p-0.5 ring-1 ring-white/10">
+              <button
+                onClick={() => {
+                  setCustomStormOverride(null);
+                  setViewStage('turnstile');
+                }}
+                className={`flex items-center gap-1 rounded-lg px-2.5 py-1 text-xs font-black transition ${
+                  viewStage === 'turnstile'
+                    ? 'bg-sky-400 text-slate-950 shadow'
+                    : 'text-slate-300 hover:text-white'
+                }`}
+              >
+                <Sparkles className="h-3.5 w-3.5" />
+                Turnstile
+              </button>
+              <button
+                onClick={() => {
+                  setCustomStormOverride(null);
+                  setViewStage('us-map');
+                }}
+                className={`flex items-center gap-1 rounded-lg px-2.5 py-1 text-xs font-black transition ${
+                  viewStage === 'us-map'
+                    ? 'bg-sky-400 text-slate-950 shadow'
+                    : 'text-slate-300 hover:text-white'
+                }`}
+              >
+                <Map className="h-3.5 w-3.5" />
+                U.S. Map
+              </button>
+              <button
+                onClick={() => setViewStage('custom')}
+                className={`flex items-center gap-1 rounded-lg px-2.5 py-1 text-xs font-black transition ${
+                  viewStage === 'custom'
+                    ? 'bg-emerald-400 text-slate-950 shadow'
+                    : 'text-slate-300 hover:text-white'
+                }`}
+              >
+                <Pencil className="h-3.5 w-3.5" />
+                Build Storm
+              </button>
+            </div>
+
+            {viewStage === 'turnstile' && (
+              <div className="flex items-center gap-1 overflow-x-auto no-scrollbar">
+                {(
+                  [
+                    { id: 'all', label: 'All 15' },
+                    { id: 'ef5', label: 'EF5' },
+                    { id: 'mega-wedge', label: '1+ Mi' },
+                    { id: 'night', label: 'Night' },
+                  ] as { id: FilterShelf; label: string }[]
+                ).map((shelf) => {
+                  const active = activeShelf === shelf.id;
+                  return (
+                    <button
+                      key={shelf.id}
+                      onClick={() => {
+                        setActiveShelf(shelf.id);
+                        setActiveIndex(0);
+                      }}
+                      className={`rounded-full px-2.5 py-1 text-[11px] font-extrabold transition ${
+                        active
+                          ? 'bg-amber-400 text-slate-950 shadow'
+                          : 'bg-slate-800/90 text-slate-300 hover:bg-slate-700'
+                      }`}
+                    >
+                      {shelf.label}
+                    </button>
+                  );
+                })}
+              </div>
+            )}
           </div>
         )}
 
@@ -471,6 +528,29 @@ export const StormSelectorModal: React.FC<StormSelectorModalProps> = ({
             </div>
           </div>
         </div>
+      )}
+
+      {/* =====================================================================
+          STAGE A2: INTERACTIVE U.S. TORNADO ALLEY MAP SELECTOR
+         ===================================================================== */}
+      {viewStage === 'us-map' && (
+        <UsStormMapSelector
+          selectedStormId={focusedStorm.id}
+          onInspectStorm={(storm) => {
+            setCustomStormOverride(storm);
+            setViewStage('detail');
+          }}
+          onQuickLaunchStorm={(storm) => handleLaunchNow('historical-replay', storm)}
+        />
+      )}
+
+      {/* =====================================================================
+          STAGE A3: BUILD-YOUR-OWN HISTORICAL OUTBREAK TRACK DRAWER
+         ===================================================================== */}
+      {viewStage === 'custom' && (
+        <CustomOutbreakBuilder
+          onLaunchCustomStorm={(storm, mode) => handleLaunchNow(mode, storm)}
+        />
       )}
 
       {/* =====================================================================

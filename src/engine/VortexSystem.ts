@@ -12,17 +12,19 @@ import type { WeatherSettings } from '../types/sandbox';
 
 const RAIN_STREAK_COUNT = 160;
 const DUST_PARTICLE_COUNT = 90;
+const SUB_VORTEX_COUNT = 4;
 
 export class VortexSystem {
   private funnelMesh: THREE.Mesh;
   private funnelMat: THREE.ShaderMaterial;
+  private subVortexMesh: THREE.InstancedMesh;
   private wallCloudMesh: THREE.Mesh;
   private dustMesh: THREE.InstancedMesh;
   private rainMesh: THREE.InstancedMesh;
   private dummy = new THREE.Object3D();
 
   constructor(scene: THREE.Scene) {
-    // 1. Custom GLSL Funnel Cone
+    // 1. Custom GLSL Funnel Cone with dynamic Rope → Cone → Wedge morphing
     const geo = new THREE.CylinderGeometry(7.6, 1.15, 27, 36, 32, true);
     geo.translate(0, 13.5, 0);
 
@@ -33,22 +35,31 @@ export class VortexSystem {
       uniforms: {
         uTime: { value: 0 },
         uShear: { value: 0.25 },
+        uWedgeFactor: { value: 0.45 },
         uColorTop: { value: new THREE.Color('#334155') },
         uColorBottom: { value: new THREE.Color('#cbd5e1') },
       },
       vertexShader: `
         uniform float uTime;
         uniform float uShear;
+        uniform float uWedgeFactor;
         varying vec2 vUv;
         void main() {
           vUv = uv;
           vec3 pos = position;
           float h = uv.y;
-          float radiusScale = mix(0.62, 1.38, pow(h, 1.42));
+          // Morph smoothly from skinny twisting rope (0.0) -> classic cone (0.45) -> flat-bottomed wedge (1.0)
+          float ropeScale = mix(0.28, 0.96, pow(h, 1.85));
+          float coneScale = mix(0.62, 1.38, pow(h, 1.42));
+          float wedgeScale = mix(1.18, 1.46, pow(h, 0.65));
+          float radiusScale = uWedgeFactor < 0.5
+            ? mix(ropeScale, coneScale, uWedgeFactor * 2.0)
+            : mix(coneScale, wedgeScale, (uWedgeFactor - 0.5) * 2.0);
           pos.xz *= radiusScale;
-          float wobble = sin(h * 9.0 - uTime * 5.2) * 0.45 * h;
+          float ropeTwist = mix(1.45, 0.7, uWedgeFactor);
+          float wobble = sin(h * 9.0 - uTime * 5.2) * 0.45 * h * ropeTwist;
           pos.x += wobble + pow(h, 1.7) * uShear * 7.5;
-          pos.z += cos(h * 7.5 - uTime * 4.4) * 0.35 * h;
+          pos.z += cos(h * 7.5 - uTime * 4.4) * 0.35 * h * ropeTwist;
           gl_Position = projectionMatrix * modelViewMatrix * vec4(pos, 1.0);
         }
       `,
@@ -84,6 +95,20 @@ export class VortexSystem {
 
     this.funnelMesh = new THREE.Mesh(geo, this.funnelMat);
     scene.add(this.funnelMesh);
+
+    // 1b. Orbiting Multi-Vortex Suction Sub-Vortices
+    const subGeo = new THREE.CylinderGeometry(1.15, 0.24, 15, 14, 1, true);
+    subGeo.translate(0, 7.5, 0);
+    const subMat = new THREE.MeshStandardMaterial({
+      color: '#cbd5e1',
+      transparent: true,
+      opacity: 0.45,
+      roughness: 0.9,
+      side: THREE.DoubleSide,
+      depthWrite: false,
+    });
+    this.subVortexMesh = new THREE.InstancedMesh(subGeo, subMat, SUB_VORTEX_COUNT);
+    scene.add(this.subVortexMesh);
 
     // 2. Supercell Rotating Wall Cloud Collar
     const cloudGeo = new THREE.CylinderGeometry(13.5, 9.5, 3.2, 28);
@@ -130,18 +155,58 @@ export class VortexSystem {
     widthScale: number,
     damageRadius: number,
     weather: WeatherSettings,
-    isChaserGroundScale = false
+    isChaserGroundScale = false,
+    wedgeFactor = 0.45,
+    isMultiVortex = false
   ) {
     // At life-size ground scale, give the massive mile-wide funnel a heavy, realistic rotational cadence
     const timeScale = isChaserGroundScale ? 0.48 : 1.0;
     const effectiveTime = elapsed * timeScale;
     this.funnelMat.uniforms.uTime.value = effectiveTime;
+    this.funnelMat.uniforms.uWedgeFactor.value = THREE.MathUtils.clamp(
+      wedgeFactor,
+      0,
+      1
+    );
 
     const heightScale = isChaserGroundScale ? 1.45 : 1.0;
     const visualWidthScale = isChaserGroundScale ? widthScale * 1.15 : widthScale;
 
     this.funnelMesh.position.copy(tornadoPos);
     this.funnelMesh.scale.set(visualWidthScale, heightScale, visualWidthScale);
+
+    // Update Orbiting Sub-Vortices for Multi-Vortex / EF4+ Giants
+    const showSubVortices = isMultiVortex || (weather.efScale >= 4 && widthScale >= 1.25);
+    const activeSubCount = showSubVortices ? (weather.efScale >= 5 ? 4 : 3) : 0;
+    for (let i = 0; i < SUB_VORTEX_COUNT; i++) {
+      if (i >= activeSubCount) {
+        this.dummy.scale.setScalar(0);
+        this.dummy.updateMatrix();
+        this.subVortexMesh.setMatrixAt(i, this.dummy.matrix);
+        continue;
+      }
+      const orbitAngle =
+        effectiveTime * (3.6 + (i % 2) * 0.9) + (i * Math.PI * 2) / activeSubCount;
+      const orbitRadius = damageRadius * (0.62 + 0.16 * Math.sin(effectiveTime * 2.1 + i));
+      this.dummy.position.set(
+        tornadoPos.x + Math.cos(orbitAngle) * orbitRadius,
+        tornadoPos.y,
+        tornadoPos.z + Math.sin(orbitAngle) * orbitRadius
+      );
+      this.dummy.rotation.set(
+        Math.sin(orbitAngle) * 0.14,
+        orbitAngle * 2.0,
+        Math.cos(orbitAngle) * 0.14
+      );
+      this.dummy.scale.set(
+        visualWidthScale * 0.52,
+        heightScale * 0.95,
+        visualWidthScale * 0.52
+      );
+      this.dummy.updateMatrix();
+      this.subVortexMesh.setMatrixAt(i, this.dummy.matrix);
+    }
+    this.subVortexMesh.instanceMatrix.needsUpdate = true;
 
     this.wallCloudMesh.position.set(
       tornadoPos.x + weather.windShear * 5.2 * heightScale,

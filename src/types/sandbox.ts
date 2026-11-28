@@ -29,9 +29,21 @@ export type WeatherOverlayMode =
   | 'none'
   | 'noaa-nexrad'
   | 'radar'
+  | 'velocity'
   | 'wind'
   | 'swath'
   | 'debris';
+
+/**
+ * NWS Enhanced Fujita Post-Storm Damage Survey report when inspecting damaged structures/trees.
+ */
+export interface DamageSurveyReport {
+  category: PropCategory;
+  efRating: number;
+  damageIndicator: string;
+  degreeOfDamage: string;
+  estimatedWindMph: number;
+}
 
 export type PropCategory = 'house' | 'barn' | 'tower' | 'tree';
 
@@ -297,4 +309,6 @@ export interface LiveTelemetry {
   probe: ProbeDeploymentTelemetry;
   /** True during an electrical transformer power flash arc burst. */
   powerFlashActive: boolean;
+  /** Stereo pan position of the tornado relative to the camera [-1 left, +1 right]. */
+  stormStereoPan: number;
 }

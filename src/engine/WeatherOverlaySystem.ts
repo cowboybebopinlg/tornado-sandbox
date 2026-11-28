@@ -29,6 +29,10 @@ export class WeatherOverlaySystem {
   private radarDiscMesh: THREE.Mesh;
   private radarMat: THREE.ShaderMaterial;
 
+  // 2b. Doppler Storm-Relative Velocity (Gate-to-Gate Shear Couplet) Disc
+  private velocityDiscMesh: THREE.Mesh;
+  private velocityMat: THREE.ShaderMaterial;
+
   // 3. 3D Inflow Wind Arrows
   private windArrowMesh: THREE.InstancedMesh;
 
@@ -118,6 +122,62 @@ export class WeatherOverlaySystem {
     this.radarDiscMesh.visible = false;
     scene.add(this.radarDiscMesh);
 
+    // 2b. Doppler Storm-Relative Velocity (Gate-to-Gate Shear Couplet)
+    this.velocityMat = new THREE.ShaderMaterial({
+      transparent: true,
+      depthWrite: false,
+      side: THREE.DoubleSide,
+      uniforms: {
+        uTime: { value: 0 },
+        uEfScale: { value: 5 },
+      },
+      vertexShader: `
+        varying vec2 vUv;
+        void main() {
+          vUv = uv * 2.0 - 1.0;
+          gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+        }
+      `,
+      fragmentShader: `
+        uniform float uTime;
+        uniform float uEfScale;
+        varying vec2 vUv;
+
+        void main() {
+          float r = length(vUv);
+          if (r > 1.0) discard;
+
+          // Classic NEXRAD SRM Gate-to-Gate Shear:
+          // Bright emerald/cyan inbound vs bright crimson/magenta outbound across the meso core
+          float rot = uTime * 1.4;
+          vec2 p = vec2(
+            vUv.x * cos(rot) - vUv.y * sin(rot),
+            vUv.x * sin(rot) + vUv.y * cos(rot)
+          );
+          float couplet = p.x * exp(-r * 2.4) * 3.2;
+          float band = smoothstep(0.95, 0.12, r);
+          float strength = clamp(abs(couplet) * band * (0.65 + uEfScale * 0.08), 0.0, 1.0);
+
+          vec3 inboundCol = mix(vec3(0.06, 0.55, 0.25), vec3(0.13, 0.92, 0.52), strength);
+          vec3 outboundCol = mix(vec3(0.65, 0.12, 0.12), vec3(0.98, 0.22, 0.52), strength);
+          vec3 neutralCol = vec3(0.15, 0.22, 0.30);
+
+          vec3 col = couplet >= 0.0
+            ? mix(neutralCol, outboundCol, strength)
+            : mix(neutralCol, inboundCol, strength);
+
+          float ring = smoothstep(0.02, 0.0, abs(fract(r * 3.0) - 0.5));
+          col += vec3(0.4, 0.85, 1.0) * ring * 0.22;
+
+          float alpha = smoothstep(1.0, 0.8, r) * clamp(strength * 0.82 + 0.16, 0.14, 0.85);
+          gl_FragColor = vec4(col, alpha);
+        }
+      `,
+    });
+    this.velocityDiscMesh = new THREE.Mesh(radarGeo, this.velocityMat);
+    this.velocityDiscMesh.visible = false;
+    scene.add(this.velocityDiscMesh);
+
     // 3. Wind Streamline 3D Arrows
     const shaft = new THREE.BoxGeometry(0.26, 0.14, 1.05).toNonIndexed();
     shaft.translate(0, 0, 0.25);
@@ -166,6 +226,7 @@ export class WeatherOverlaySystem {
     this.mode = mode;
     this.noaaRadarMesh.visible = mode === 'noaa-nexrad';
     this.radarDiscMesh.visible = mode === 'radar';
+    this.velocityDiscMesh.visible = mode === 'velocity';
     this.windArrowMesh.visible = mode === 'wind';
     this.debrisRingGroup.visible =
       mode === 'debris' || mode === 'swath' || mode === 'noaa-nexrad';
@@ -177,6 +238,7 @@ export class WeatherOverlaySystem {
 
   public setEfScale(efScale: number) {
     this.radarMat.uniforms.uEfScale.value = efScale;
+    this.velocityMat.uniforms.uEfScale.value = efScale;
   }
 
   /**
@@ -210,6 +272,7 @@ export class WeatherOverlaySystem {
     sampleHeight: (x: number, z: number) => number
   ) {
     this.radarMat.uniforms.uTime.value = elapsed;
+    this.velocityMat.uniforms.uTime.value = elapsed;
 
     if (this.radarDiscMesh.visible) {
       this.radarDiscMesh.position.set(
@@ -220,6 +283,17 @@ export class WeatherOverlaySystem {
       this.radarDiscMesh.rotation.y = -tornadoHeading;
       const radarScale = 0.75 + widthScale * 0.35;
       this.radarDiscMesh.scale.set(radarScale, 1, radarScale);
+    }
+
+    if (this.velocityDiscMesh.visible) {
+      this.velocityDiscMesh.position.set(
+        tornadoPos.x,
+        tornadoPos.y + 0.48,
+        tornadoPos.z
+      );
+      this.velocityDiscMesh.rotation.y = -tornadoHeading;
+      const radarScale = 0.78 + widthScale * 0.35;
+      this.velocityDiscMesh.scale.set(radarScale, 1, radarScale);
     }
 
     if (this.windArrowMesh.visible) {

@@ -2,10 +2,8 @@
  * @fileoverview Root React container for the Tornado Alley 3D Sandbox.
  */
 
-import { useEffect, useRef, useState } from 'react';
+import { Suspense, lazy, useEffect, useRef, useState } from 'react';
 import { ControlDrawer } from './components/ControlDrawer';
-import { ScrapbookModal } from './components/ScrapbookModal';
-import { StormSelectorModal } from './components/StormSelectorModal';
 import { HISTORICAL_TORNADOES } from './data/historicalTornadoes';
 import { SceneManager } from './engine/SceneManager';
 import { GyroOrientationService } from './services/GyroOrientationService';
@@ -13,6 +11,7 @@ import { StormAudioService } from './services/StormAudioService';
 import type {
   ChaserCameraView,
   ChaserPhotoEntry,
+  DamageSurveyReport,
   HistoricalTornado,
   LiveTelemetry,
   SimulationLaunchConfig,
@@ -20,6 +19,22 @@ import type {
   WeatherOverlayMode,
   WeatherSettings,
 } from './types/sandbox';
+
+const StormSelectorModal = lazy(() =>
+  import('./components/StormSelectorModal').then((m) => ({
+    default: m.StormSelectorModal,
+  }))
+);
+const ScrapbookModal = lazy(() =>
+  import('./components/ScrapbookModal').then((m) => ({
+    default: m.ScrapbookModal,
+  }))
+);
+const MissionLogModal = lazy(() =>
+  import('./components/MissionLogModal').then((m) => ({
+    default: m.MissionLogModal,
+  }))
+);
 
 const INITIAL_WEATHER: WeatherSettings = {
   efScale: HISTORICAL_TORNADOES[0].efRating,
@@ -44,6 +59,18 @@ const INITIAL_TERRAIN: TerrainSettings = {
 
 const INITIAL_OVERLAY: WeatherOverlayMode = 'none';
 const SCRAPBOOK_STORAGE_KEY = 'tornado_scrapbook_v1';
+const MISSIONS_STORAGE_KEY = 'tornado_missions_v1';
+
+function loadSavedMissions(): string[] {
+  try {
+    const raw = localStorage.getItem(MISSIONS_STORAGE_KEY);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed) ? (parsed as string[]) : [];
+  } catch {
+    return [];
+  }
+}
 
 function loadSavedPhotos(): ChaserPhotoEntry[] {
   try {
@@ -67,8 +94,17 @@ export function App() {
   );
   const [isSelectorOpen, setIsSelectorOpen] = useState(true);
   const [isScrapbookOpen, setIsScrapbookOpen] = useState(false);
+  const [isMissionsOpen, setIsMissionsOpen] = useState(false);
+  const [unlockedMissions, setUnlockedMissions] = useState<string[]>(
+    loadSavedMissions
+  );
+  const stormsVisitedRef = useRef<string[]>([HISTORICAL_TORNADOES[0].id]);
+  const [surveyReport, setSurveyReport] = useState<DamageSurveyReport | null>(
+    null
+  );
   const [isMuted, setIsMuted] = useState(false);
   const [gyroEnabled, setGyroEnabled] = useState(false);
+  const [firstPersonZoom, setFirstPersonZoom] = useState<1 | 3 | 6>(1);
   const [photos, setPhotos] = useState<ChaserPhotoEntry[]>(loadSavedPhotos);
   const [photoToast, setPhotoToast] = useState<string | null>(null);
   const [hasLaunchedOnce, setHasLaunchedOnce] = useState(false);
@@ -77,6 +113,7 @@ export function App() {
   const [isSandbox, setIsSandbox] = useState(false);
   const [isChaserMode, setIsChaserMode] = useState(false);
   const [isFirstPersonMode, setIsFirstPersonMode] = useState(false);
+  const [isPlacingFirstPerson, setIsPlacingFirstPerson] = useState(false);
   const [chaserCameraView, setChaserCameraView] =
     useState<ChaserCameraView>('chase');
   const [chaserAutoLook, setChaserAutoLook] = useState(false);
@@ -133,7 +170,21 @@ export function App() {
       interceptCount: 0,
     },
     powerFlashActive: false,
+    stormStereoPan: 0,
   });
+
+  const unlockMission = (id: string) => {
+    setUnlockedMissions((prev) => {
+      if (prev.includes(id)) return prev;
+      const next = [...prev, id];
+      try {
+        localStorage.setItem(MISSIONS_STORAGE_KEY, JSON.stringify(next));
+      } catch {
+        // Ignore storage quota errors
+      }
+      return next;
+    });
+  };
 
   useEffect(() => {
     if (!mountRef.current) return;
@@ -156,6 +207,10 @@ export function App() {
     );
     engine.loadHistoricalTornado(HISTORICAL_TORNADOES[0]);
     engine.setWeatherOverlay(INITIAL_OVERLAY);
+    engine.setOnSurveySelect((report) => {
+      setSurveyReport(report);
+      unlockMission('nws-surveyor');
+    });
     engineRef.current = engine;
 
     return () => {
@@ -170,6 +225,8 @@ export function App() {
 
   useEffect(() => {
     audioRef.current?.updateTelemetry(telemetry, isPlaying);
+    if (telemetry.probe.intercepted) unlockMission('probe-intercept');
+    if (telemetry.chaser.isAirborneInVortex) unlockMission('vortex-lift');
   }, [telemetry, isPlaying]);
 
   useEffect(() => {
@@ -183,6 +240,15 @@ export function App() {
   const handleStartSimulation = (config: SimulationLaunchConfig) => {
     audioRef.current?.unlock();
     const { tornado } = config;
+    setSurveyReport(null);
+    if (tornado.id.startsWith('custom-')) {
+      unlockMission('outbreak-architect');
+    } else if (!stormsVisitedRef.current.includes(tornado.id)) {
+      stormsVisitedRef.current = [...stormsVisitedRef.current, tornado.id];
+      if (stormsVisitedRef.current.length >= 3) {
+        unlockMission('alley-explorer');
+      }
+    }
     setSelectedTornado(tornado);
     setHasLaunchedOnce(true);
     setIsSelectorOpen(false);
@@ -231,9 +297,15 @@ export function App() {
     } else if (config.mode === 'first-person') {
       setIsSandbox(false);
       setIsChaserMode(false);
-      setIsFirstPersonMode(true);
-      engineRef.current?.setStormChaserMode(true, 'first-person');
-      void handleEnableGyro(true);
+      setIsFirstPersonMode(false);
+      setIsPlacingFirstPerson(true);
+      engineRef.current?.setStormChaserMode(false);
+      engineRef.current?.setFirstPersonPlacementMode((x, z) => {
+        setIsPlacingFirstPerson(false);
+        setIsFirstPersonMode(true);
+        engineRef.current?.enterFirstPersonAt(x, z);
+        void handleEnableGyro(true);
+      });
     } else {
       setIsSandbox(false);
       setIsChaserMode(false);
@@ -270,20 +342,32 @@ export function App() {
     engineRef.current?.setStormChaserMode(next, drivingView);
   };
 
-  const handleToggleFirstPersonMode = () => {
-    const next = !isFirstPersonMode;
-    setIsFirstPersonMode(next);
+  const handleStartFirstPersonPlacement = () => {
     setIsChaserMode(false);
-    if (next) {
-      if (isSandbox) {
-        setIsSandbox(false);
-        engineRef.current?.loadHistoricalTornado(selectedTornado);
-      }
-      engineRef.current?.setStormChaserMode(true, 'first-person');
+    setIsFirstPersonMode(false);
+    setIsPlacingFirstPerson(true);
+    void handleEnableGyro(false);
+    engineRef.current?.setStormChaserMode(false);
+    engineRef.current?.setFirstPersonPlacementMode((x, z) => {
+      setIsPlacingFirstPerson(false);
+      setIsFirstPersonMode(true);
+      engineRef.current?.enterFirstPersonAt(x, z);
       void handleEnableGyro(true);
-    } else {
+    });
+  };
+
+  const handleToggleFirstPersonMode = () => {
+    if (isFirstPersonMode) {
+      setIsFirstPersonMode(false);
+      setIsPlacingFirstPerson(false);
       void handleEnableGyro(false);
+      engineRef.current?.setFirstPersonPlacementMode(null);
       engineRef.current?.setStormChaserMode(false);
+    } else if (isPlacingFirstPerson) {
+      setIsPlacingFirstPerson(false);
+      engineRef.current?.setFirstPersonPlacementMode(null);
+    } else {
+      handleStartFirstPersonPlacement();
     }
   };
 
@@ -350,6 +434,7 @@ export function App() {
     const entry = engineRef.current?.captureWindshieldPhoto(telemetry);
     if (!entry) return;
     audioRef.current?.triggerShutterClick();
+    unlockMission('storm-photographer');
     setPhotos((prev) => [entry, ...prev].slice(0, 12));
     setPhotoToast(`Saved snapshot of ${entry.stormName}!`);
     window.setTimeout(() => setPhotoToast(null), 2400);
@@ -369,25 +454,32 @@ export function App() {
         </div>
       )}
 
-      {/* Stage 1 & 2: Netflix-Style Turnstile Browser, U.S. Map & Custom Outbreak Builder */}
-      <StormSelectorModal
-        isOpen={isSelectorOpen}
-        currentTornado={selectedTornado}
-        canDismiss={hasLaunchedOnce}
-        onStartSimulation={handleStartSimulation}
-        onClose={() => setIsSelectorOpen(false)}
-      />
+      {/* Stage 1 & 2: Lazy-Loaded Modals for Fast Mobile Initial Viewport */}
+      <Suspense fallback={null}>
+        <StormSelectorModal
+          isOpen={isSelectorOpen}
+          currentTornado={selectedTornado}
+          canDismiss={hasLaunchedOnce}
+          onStartSimulation={handleStartSimulation}
+          onClose={() => setIsSelectorOpen(false)}
+        />
 
-      {/* Storm Chaser Photo & Radar Scrapbook */}
-      <ScrapbookModal
-        isOpen={isScrapbookOpen}
-        photos={photos}
-        onClose={() => setIsScrapbookOpen(false)}
-        onDeletePhoto={(id) =>
-          setPhotos((prev) => prev.filter((p) => p.id !== id))
-        }
-        onClearAll={() => setPhotos([])}
-      />
+        <ScrapbookModal
+          isOpen={isScrapbookOpen}
+          photos={photos}
+          onClose={() => setIsScrapbookOpen(false)}
+          onDeletePhoto={(id) =>
+            setPhotos((prev) => prev.filter((p) => p.id !== id))
+          }
+          onClearAll={() => setPhotos([])}
+        />
+
+        <MissionLogModal
+          isOpen={isMissionsOpen}
+          unlockedIds={unlockedMissions}
+          onClose={() => setIsMissionsOpen(false)}
+        />
+      </Suspense>
 
       {/* Stage 3: Interactive 3D HUD, Storm Chaser Driving Dashboard & Slim Bottom Dock */}
       <ControlDrawer
@@ -410,7 +502,13 @@ export function App() {
         isChaserMode={isChaserMode}
         onToggleChaserMode={handleToggleChaserMode}
         isFirstPersonMode={isFirstPersonMode}
+        isPlacingFirstPerson={isPlacingFirstPerson}
         onToggleFirstPersonMode={handleToggleFirstPersonMode}
+        onCancelPlaceFirstPerson={() => {
+          setIsPlacingFirstPerson(false);
+          engineRef.current?.setFirstPersonPlacementMode(null);
+        }}
+        onRelocateFirstPerson={handleStartFirstPersonPlacement}
         chaserCameraView={chaserCameraView}
         onChangeChaserCameraView={handleChangeChaserCameraView}
         chaserAutoLook={chaserAutoLook}
@@ -429,11 +527,20 @@ export function App() {
         onResetTown={() => engineRef.current?.resetProps()}
         isMuted={isMuted}
         photoCount={photos.length}
+        missionCount={unlockedMissions.length}
         gyroEnabled={gyroEnabled}
+        firstPersonZoom={firstPersonZoom}
+        surveyReport={surveyReport}
+        onDismissSurvey={() => setSurveyReport(null)}
+        onChangeFirstPersonZoom={(z) => {
+          setFirstPersonZoom(z);
+          engineRef.current?.setFirstPersonZoom(z);
+        }}
         onToggleGyro={() => void handleEnableGyro(!gyroEnabled)}
         onRecalibrateGyro={() => gyroRef.current?.recalibrate()}
         onToggleMute={handleToggleMute}
         onOpenScrapbook={() => setIsScrapbookOpen(true)}
+        onOpenMissions={() => setIsMissionsOpen(true)}
         onDeployProbe={handleDeployProbe}
         onSnapPhoto={handleSnapPhoto}
       />

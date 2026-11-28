@@ -54,16 +54,30 @@ This roadmap outlines high-impact educational, gameplay, and technical enhanceme
 
 ---
 
-## Phase 5: Next-Level Immersion & Realism *(Proposed Next Steps)*
-1. **Spatial 3D Stereo Audio (`PannerNode` / Stereo Panning)**:
-   - Pan the tornado's freight-train roar, howling gusts, sirens, and debris crashes dynamically left/right as you turn your head with the **First-Person Gyro** or drive past the storm!
-2. **3D Forked Cloud-to-Ground Lightning Bolts**:
-   - Render visible jagged 3D lightning bolts connecting the supercell wall cloud to the terrain, silhouetting the funnel and briefly lighting up the landscape.
-3. **First-Person Walking + Telephoto Optical Zoom (`1x / 3x / 6x`)**:
-   - Add subtle on-foot movement (`WASD` / compact touch pad) and a telephoto zoom toggle in the First-Person DSLR Viewfinder so you can frame close-up shots of swirling sub-vortices.
-4. **Windshield Raindrops, Mud Splatter & Proximity Camera Tremor**:
-   - Add subtle screen-space rain streaks and low-frequency camera shake when standing or driving within `0.45 miles` of an `EF3+` vortex.
-5. **3D Hail Core & Metallic Hood Pings**:
-   - Add falling translucent hailstones in the rear-flank downdraft with metallic hail-on-hood sound effects when driving through the hail core.
-6. **"NWS Post-Storm Damage Survey" Mode**:
-   - After a tornado finishes its track, tap collapsed rubble or snapped trees in 3D to inspect an educational EF Damage Indicator card explaining why the storm earned its rating.
+## Phase 5: Next-Level Immersion & Realism *(In Progress Locally)*
+1. **Spatial 3D Stereo Audio (`StereoPannerNode`)** — ✅ *Implemented (`StormAudioService.ts`, `SceneManager.ts`)*:
+   - Pans the tornado's freight-train roar, howling gusts, sub-rumble, and sirens dynamically left/right as you turn your head with the **First-Person Gyro** or drive past the storm.
+2. **3D Forked Cloud-to-Ground Lightning Bolts** — ✅ *Implemented (`LightningBoltSystem.ts`, `SceneManager.ts`)*:
+   - Renders jagged, branching 3D lightning bolts connecting the supercell wall cloud to the terrain whenever lightning strikes.
+3. **First-Person Walking, Tap-on-Map Placement & Telephoto Optical Zoom (`1x / 3x / 6x`)** — ✅ *Implemented (`StormChaserSystem.ts`, `SceneManager.ts`, `ControlDrawer.tsx`)*:
+   - Tap anywhere on the 3D map to drop into First-Person Mode (plus **`📍 Relocate`** anytime), walk on foot (`WASD` / arrow buttons), stay 100% unaffected by vortex lift/tremor, and switch between `1x`, `3x`, and `6x` telephoto lenses in the DSLR Viewfinder.
+4. **Proximity Camera Tremor (Drive Truck Mode)** — ✅ *Implemented (`StormChaserSystem.ts`)*:
+   - Adds subtle low-frequency camera shake when driving the pickup truck within `0.45 miles` of an `EF2+` vortex.
+5. **3D Rear-Flank Downdraft Hail Core** — ✅ *Implemented (`VortexSystem.ts`)*:
+   - Falling translucent hailstones in the rear-flank downdraft on `EF2+` storms.
+6. **"NWS Post-Storm Damage Survey" Mode** — ✅ *Implemented (`PropPhysicsSystem.ts`, `SceneManager.ts`, `ControlDrawer.tsx`)*:
+   - Tap collapsed rubble or snapped trees in 3D Map Mode to inspect an authentic Enhanced Fujita (EF) Damage Indicator report.
+
+---
+
+## Phase 6: Additional High-Impact Enhancements *(Completed)*
+1. **Truck Headlights, Roof Lightbar & Windshield Raindrops** — ✅ *Implemented (`StormChaserSystem.ts`, `ControlDrawer.tsx`)*:
+   - `SpotLight` headlight beam + alternating amber/blue roof strobe lightbar on the pickup truck, plus windshield rain streaks inside the precipitation core.
+2. **Metallic Hail-on-Hood Audio & RFD Gust Front** — ✅ *Implemented (`StormAudioService.ts`, `VortexSystem.ts`)*:
+   - Metallic hailstone pings when driving near an `EF2+` hail shaft, plus a curved RFD gust-front shelf cloud sweeping ahead of the supercell.
+3. **Interactive Doppler Velocity ("Gate-to-Gate Shear") Overlay** — ✅ *Implemented (`WeatherOverlaySystem.ts`)*:
+   - Red/green **NEXRAD Storm-Relative Velocity** rotation couplet mode selectable alongside reflectivity.
+4. **Storm Chaser "Mission Log" & Achievement Badges** — ✅ *Implemented (`MissionLogModal.tsx`, `App.tsx`, `TopTelemetryHud.tsx`)*:
+   - Tracks 6 kid-friendly milestones in `localStorage` (*Dorothy Probe Intercept*, *Inside the Vortex*, *Storm Photographer*, *Tornado Alley Explorer*, *Outbreak Architect*, *NWS Field Surveyor*).
+5. **Code-Splitting & Bundle Size Optimization** — ✅ *Implemented (`App.tsx`)*:
+   - Lazy-loaded `StormSelectorModal`, `ScrapbookModal`, and `MissionLogModal` with `React.lazy()` + `<Suspense>`.

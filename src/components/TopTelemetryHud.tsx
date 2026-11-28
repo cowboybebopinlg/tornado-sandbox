@@ -11,6 +11,7 @@
 
 import React from 'react';
 import {
+  Award,
   Camera,
   ChevronDown,
   Crosshair,
@@ -41,8 +42,10 @@ export interface TopTelemetryHudProps {
   overlayMode: WeatherOverlayMode;
   isMuted: boolean;
   photoCount: number;
+  missionCount: number;
   onToggleMute: () => void;
   onOpenScrapbook: () => void;
+  onOpenMissions: () => void;
   onOpenStormSelector: () => void;
   onRecenterCamera: () => void;
   onCycleMapStyle: () => void;
@@ -60,8 +63,10 @@ export const TopTelemetryHud: React.FC<TopTelemetryHudProps> = ({
   overlayMode,
   isMuted,
   photoCount,
+  missionCount,
   onToggleMute,
   onOpenScrapbook,
+  onOpenMissions,
   onOpenStormSelector,
   onRecenterCamera,
   onCycleMapStyle,
@@ -81,6 +86,7 @@ export const TopTelemetryHud: React.FC<TopTelemetryHudProps> = ({
     none: 'Off',
     'noaa-nexrad': 'NEXRAD',
     radar: 'Hook',
+    velocity: 'Vel',
     wind: 'Wind',
     swath: 'Swath',
     debris: 'Rings',
@@ -235,6 +241,16 @@ export const TopTelemetryHud: React.FC<TopTelemetryHudProps> = ({
               {photoCount}
             </span>
           )}
+        </button>
+
+        {/* 7. Mission Log & Badges FAB */}
+        <button
+          onClick={onOpenMissions}
+          title="Open Storm Chaser Mission Log"
+          className="pointer-events-auto relative flex h-11 w-11 flex-col items-center justify-center rounded-2xl border border-white/15 bg-slate-900/90 text-amber-300 shadow-xl backdrop-blur-xl transition hover:bg-slate-800 active:scale-90"
+        >
+          <Award className="h-4 w-4" />
+          <span className="text-[8px] font-black uppercase">{missionCount}/6</span>
         </button>
       </aside>
     </>

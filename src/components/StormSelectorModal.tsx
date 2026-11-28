@@ -994,6 +994,7 @@ export const StormSelectorModal: React.FC<StormSelectorModalProps> = ({
                         icon: Radar,
                       },
                       { id: 'radar', label: '🌀 3D Hook Scanner', icon: Radar },
+                      { id: 'velocity', label: '🟢🔴 Doppler Velocity', icon: Radar },
                       { id: 'wind', label: '💨 3D Wind Arrows', icon: Wind },
                       { id: 'swath', label: '🔥 Damage Heatmap', icon: Flame },
                       { id: 'debris', label: '🎯 Debris Rings', icon: Layers },

@@ -12,6 +12,7 @@ import * as THREE from 'three';
 import type { WeatherSettings } from '../types/sandbox';
 
 const RAIN_STREAK_COUNT = 160;
+const HAIL_STONE_COUNT = 64;
 const DUST_PARTICLE_COUNT = 110;
 const SUB_VORTEX_COUNT = 4;
 
@@ -22,8 +23,10 @@ export class VortexSystem {
   private outerSheathMat: THREE.ShaderMaterial;
   private subVortexMesh: THREE.InstancedMesh;
   private wallCloudGroup: THREE.Group;
+  private shelfCloudMesh: THREE.Mesh;
   private dustMesh: THREE.InstancedMesh;
   private rainMesh: THREE.InstancedMesh;
+  private hailMesh: THREE.InstancedMesh;
   private dummy = new THREE.Object3D();
 
   constructor(scene: THREE.Scene) {
@@ -213,6 +216,28 @@ export class VortexSystem {
     }
     scene.add(this.wallCloudGroup);
 
+    // 2b. Curved RFD Gust Front Shelf Cloud sweeping ahead of the supercell
+    const shelfGeo = new THREE.CylinderGeometry(
+      26,
+      32,
+      2.6,
+      24,
+      1,
+      true,
+      -Math.PI * 0.45,
+      Math.PI * 0.9
+    );
+    const shelfMat = new THREE.MeshStandardMaterial({
+      color: '#1e293b',
+      roughness: 0.95,
+      transparent: true,
+      opacity: 0.48,
+      side: THREE.DoubleSide,
+      depthWrite: false,
+    });
+    this.shelfCloudMesh = new THREE.Mesh(shelfGeo, shelfMat);
+    scene.add(this.shelfCloudMesh);
+
     // 3. Ground Debris & Dust Skirt Particles (soil + condensation puffs)
     const dustGeo = new THREE.DodecahedronGeometry(0.48, 0);
     const dustMat = new THREE.MeshStandardMaterial({
@@ -240,6 +265,18 @@ export class VortexSystem {
     });
     this.rainMesh = new THREE.InstancedMesh(rainGeo, rainMat, RAIN_STREAK_COUNT);
     scene.add(this.rainMesh);
+
+    // 5. Rear-Flank Downdraft Hail Core Stones
+    const hailGeo = new THREE.IcosahedronGeometry(0.14, 0);
+    const hailMat = new THREE.MeshStandardMaterial({
+      color: '#e0f2fe',
+      roughness: 0.15,
+      metalness: 0.2,
+      transparent: true,
+      opacity: 0.85,
+    });
+    this.hailMesh = new THREE.InstancedMesh(hailGeo, hailMat, HAIL_STONE_COUNT);
+    scene.add(this.hailMesh);
   }
 
   public setWindShear(shear: number) {
@@ -322,6 +359,14 @@ export class VortexSystem {
     this.wallCloudGroup.scale.set(cloudWidth, heightScale, cloudWidth);
     this.wallCloudGroup.rotation.y = effectiveTime * 0.55;
 
+    this.shelfCloudMesh.position.set(
+      tornadoPos.x + 8.0,
+      tornadoPos.y + 21.5 * heightScale,
+      tornadoPos.z - 6.0
+    );
+    this.shelfCloudMesh.scale.set(cloudWidth, heightScale, cloudWidth);
+    this.shelfCloudMesh.rotation.y = Math.sin(effectiveTime * 0.12) * 0.25;
+
     // Update Rain Curtain Streaks
     const activeRainCount = Math.floor(RAIN_STREAK_COUNT * weather.rainIntensity);
     for (let i = 0; i < RAIN_STREAK_COUNT; i++) {
@@ -344,6 +389,28 @@ export class VortexSystem {
       this.rainMesh.setMatrixAt(i, this.dummy.matrix);
     }
     this.rainMesh.instanceMatrix.needsUpdate = true;
+
+    // Update Rear-Flank Downdraft Hail Core (EF2+ storms with rain)
+    const showHail = weather.efScale >= 2 && weather.rainIntensity > 0.25;
+    for (let i = 0; i < HAIL_STONE_COUNT; i++) {
+      if (!showHail) {
+        this.dummy.scale.setScalar(0);
+        this.dummy.updateMatrix();
+        this.hailMesh.setMatrixAt(i, this.dummy.matrix);
+        continue;
+      }
+      const hx =
+        tornadoPos.x - 6.0 + Math.sin(i * 11.7 + effectiveTime) * (4 + (i % 9));
+      const hz =
+        tornadoPos.z + 4.0 + Math.cos(i * 19.3 + effectiveTime) * (4 + (i % 9));
+      const hy = 24 - ((elapsed * 26 + i * 2.1) % 24);
+      this.dummy.position.set(hx, hy, hz);
+      this.dummy.rotation.set(elapsed * 4 + i, elapsed * 3, 0);
+      this.dummy.scale.setScalar(isChaserGroundScale ? 0.35 : 0.9);
+      this.dummy.updateMatrix();
+      this.hailMesh.setMatrixAt(i, this.dummy.matrix);
+    }
+    this.hailMesh.instanceMatrix.needsUpdate = true;
 
     // Update Ground Dust & Debris Skirt
     const dustScaleMult = isChaserGroundScale ? 0.36 : 1.0;

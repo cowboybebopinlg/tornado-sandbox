@@ -8,6 +8,7 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import type {
   BiomeType,
+  DamageSurveyReport,
   PropCategory,
   RegionalMapContext,
   SettlementZone,
@@ -518,6 +519,74 @@ export class PropPhysicsSystem {
       treesHit,
       towersHit,
       powerFlashPos,
+    };
+  }
+
+  /**
+   * NWS Post-Storm Damage Survey: finds the nearest damaged building or tree around `(x, z)`
+   * and returns an authentic Enhanced Fujita (EF) Damage Indicator report.
+   */
+  public inspectDamageAt(
+    x: number,
+    z: number,
+    efScale: number
+  ): DamageSurveyReport | null {
+    let closest: PropEntity | null = null;
+    let bestDist = 3.8;
+    for (const p of this.props) {
+      if (!p.isDamaged) continue;
+      const d = Math.hypot(p.pos.x - x, p.pos.z - z);
+      if (d < bestDist) {
+        bestDist = d;
+        closest = p;
+      }
+    }
+    if (!closest) return null;
+
+    const windByEf = [75, 100, 125, 155, 190, 225];
+    const estimatedWindMph = windByEf[efScale] ?? 150;
+
+    if (closest.category === 'house') {
+      return {
+        category: 'house',
+        efRating: Math.max(2, efScale),
+        damageIndicator: 'DI-2: One- or Two-Family Residence',
+        degreeOfDamage:
+          efScale >= 4
+            ? 'DOD 8–9: Most walls collapsed; upper floor & roof swept away.'
+            : 'DOD 5–6: Entire roof structure removed; exterior walls buckled.',
+        estimatedWindMph,
+      };
+    }
+    if (closest.category === 'barn') {
+      return {
+        category: 'barn',
+        efRating: Math.max(2, efScale),
+        damageIndicator: 'DI-1: Small Barn / Farm Outbuilding',
+        degreeOfDamage:
+          'DOD 6–7: Roof framing & siding peeled; timber frame collapsed.',
+        estimatedWindMph,
+      };
+    }
+    if (closest.category === 'tower') {
+      return {
+        category: 'tower',
+        efRating: Math.max(3, efScale),
+        damageIndicator: 'DI-24: Municipal Water Tower / Metal Tank',
+        degreeOfDamage:
+          'DOD 4: Cross-bracing buckled under extreme lateral suction.',
+        estimatedWindMph,
+      };
+    }
+    return {
+      category: 'tree',
+      efRating: Math.max(1, efScale),
+      damageIndicator: 'DI-27: Hardwood & Softwood Trees',
+      degreeOfDamage:
+        efScale >= 3
+          ? 'DOD 4–5: Trunks snapped & debarked by flying debris.'
+          : 'DOD 2–3: Large limbs broken; shallow-rooted trees uprooted.',
+      estimatedWindMph,
     };
   }
 }

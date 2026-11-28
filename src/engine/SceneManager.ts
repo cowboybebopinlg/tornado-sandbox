@@ -18,6 +18,7 @@ import { OverpassMapService } from '../services/OverpassMapService';
 import type {
   ChaserCameraView,
   ChaserPhotoEntry,
+  DamageSurveyReport,
   HistoricalTornado,
   LiveTelemetry,
   RealElevationGrid,
@@ -27,6 +28,7 @@ import type {
   WeatherSettings,
 } from '../types/sandbox';
 import { ConeLifespanSystem } from './ConeLifespanSystem';
+import { LightningBoltSystem } from './LightningBoltSystem';
 import { MapLabelSystem } from './MapLabelSystem';
 import { PropPhysicsSystem } from './PropPhysicsSystem';
 import { RoadNetworkSystem } from './RoadNetworkSystem';
@@ -68,6 +70,7 @@ export class SceneManager {
   private coneLifespanSystem!: ConeLifespanSystem;
   private chaserSystem!: StormChaserSystem;
   private skySystem!: StormSkySystem;
+  private lightningBoltSystem!: LightningBoltSystem;
   private vortexSystem!: VortexSystem;
   private propSystem!: PropPhysicsSystem;
   private overlaySystem!: WeatherOverlaySystem;
@@ -99,6 +102,9 @@ export class SceneManager {
   private isLookingChaser = false;
   private lastLookX = 0;
   private lastLookY = 0;
+  private placeDownX = 0;
+  private placeDownY = 0;
+  private placingFirstPersonCallback: ((x: number, z: number) => void) | null = null;
   private keysPressed = new Set<string>();
 
   private clock = new THREE.Clock();
@@ -109,6 +115,11 @@ export class SceneManager {
   private onAudioEventCallback?: (
     event: 'thunder' | 'power-flash' | 'probe-intercept'
   ) => void;
+  private onSurveySelectCallback?: (report: DamageSurveyReport) => void;
+
+  public setOnSurveySelect(cb: (report: DamageSurveyReport) => void) {
+    this.onSurveySelectCallback = cb;
+  }
 
   constructor(
     container: HTMLElement,
@@ -173,6 +184,7 @@ export class SceneManager {
     this.coneLifespanSystem = new ConeLifespanSystem(this.scene);
     this.chaserSystem = new StormChaserSystem(this.scene);
     this.skySystem = new StormSkySystem(this.scene);
+    this.lightningBoltSystem = new LightningBoltSystem(this.scene);
     this.vortexSystem = new VortexSystem(this.scene);
     this.propSystem = new PropPhysicsSystem(this.scene);
     this.overlaySystem = new WeatherOverlaySystem(this.scene);
@@ -528,6 +540,23 @@ export class SceneManager {
     this.chaserSystem.setGyroLook(yawRad, pitchRad);
   }
 
+  public setFirstPersonZoom(zoom: 1 | 3 | 6) {
+    this.chaserSystem.setFirstPersonZoom(zoom);
+  }
+
+  public setFirstPersonPlacementMode(
+    onPick: ((x: number, z: number) => void) | null
+  ) {
+    this.placingFirstPersonCallback = onPick;
+    this.renderer.domElement.style.cursor = onPick ? 'crosshair' : 'default';
+  }
+
+  public enterFirstPersonAt(x: number, z: number) {
+    this.setFirstPersonPlacementMode(null);
+    this.setStormChaserMode(true, 'first-person');
+    this.chaserSystem.spawnAtPoint(x, z, this.tornadoPos, this.sampleHeight);
+  }
+
   public snapChaserToRoad() {
     this.chaserSystem.snapToClosestRoad(
       this.roadSystem,
@@ -785,12 +814,23 @@ export class SceneManager {
     dom.addEventListener('pointerdown', (e) => {
       if (!e.isPrimary) return;
 
+      if (this.placingFirstPersonCallback) {
+        this.placeDownX = e.clientX;
+        this.placeDownY = e.clientY;
+        return;
+      }
+
       // In Storm Chaser Mode, dragging on the 3D viewport pans the driver's head/camera look angle!
       if (this.chaserSystem.isActive()) {
         this.isLookingChaser = true;
         this.lastLookX = e.clientX;
         this.lastLookY = e.clientY;
         return;
+      }
+
+      if (!this.placingFirstPersonCallback && !this.chaserSystem.isActive()) {
+        this.placeDownX = e.clientX;
+        this.placeDownY = e.clientY;
       }
 
       updatePointer(e.clientX, e.clientY);
@@ -828,7 +868,39 @@ export class SceneManager {
       }
     });
 
-    const endDrag = () => {
+    const endDrag = (e: PointerEvent) => {
+      const wasCleanTap =
+        e.isPrimary &&
+        Math.hypot(e.clientX - this.placeDownX, e.clientY - this.placeDownY) < 10;
+
+      if (this.placingFirstPersonCallback && wasCleanTap) {
+        updatePointer(e.clientX, e.clientY);
+        this.raycaster.setFromCamera(this.pointer, this.camera);
+        const hits = this.raycaster.intersectObject(this.terrainMesh);
+        if (hits.length > 0) {
+          const cb = this.placingFirstPersonCallback;
+          cb(hits[0].point.x, hits[0].point.z);
+        }
+      } else if (
+        wasCleanTap &&
+        !this.chaserSystem.isActive() &&
+        !this.isDraggingStorm &&
+        this.onSurveySelectCallback
+      ) {
+        updatePointer(e.clientX, e.clientY);
+        this.raycaster.setFromCamera(this.pointer, this.camera);
+        const hits = this.raycaster.intersectObject(this.terrainMesh);
+        if (hits.length > 0) {
+          const report = this.propSystem.inspectDamageAt(
+            hits[0].point.x,
+            hits[0].point.z,
+            this.weather.efScale
+          );
+          if (report) {
+            this.onSurveySelectCallback(report);
+          }
+        }
+      }
       this.isLookingChaser = false;
       this.isDraggingStorm = false;
       if (!this.chaserSystem.isActive()) {
@@ -1088,16 +1160,21 @@ export class SceneManager {
       this.weather.lightningFreq > 0.05 &&
       Math.random() < this.weather.lightningFreq * dt * 2.6
     ) {
+      const sx = this.tornadoPos.x + (Math.random() - 0.5) * 24;
+      const sz = this.tornadoPos.z + (Math.random() - 0.5) * 24;
       this.lightningLight.intensity = 20 + Math.random() * 24;
-      this.lightningLight.position.set(
-        this.tornadoPos.x + (Math.random() - 0.5) * 24,
-        28,
-        this.tornadoPos.z + (Math.random() - 0.5) * 24
+      this.lightningLight.position.set(sx, 28, sz);
+      this.lightningBoltSystem.triggerStrike(
+        sx,
+        sz,
+        this.sampleHeight(sx, sz),
+        26
       );
       this.onAudioEventCallback?.('thunder');
     } else {
       this.lightningLight.intensity *= 0.78;
     }
+    this.lightningBoltSystem.update(dt);
 
     const baseMphByEf = [75, 100, 125, 155, 190, 265];
     const baseMph = !this.sandboxMode
@@ -1132,6 +1209,18 @@ export class SceneManager {
         this.tornadoPos.z
       );
 
+      // Spatial stereo pan [-1 left .. +1 right] relative to camera's right vector
+      const camRight = new THREE.Vector3(1, 0, 0).applyQuaternion(
+        this.camera.quaternion
+      );
+      const toStorm = new THREE.Vector3()
+        .subVectors(this.tornadoPos, this.camera.position)
+        .setY(0)
+        .normalize();
+      const stormStereoPan = Number(
+        THREE.MathUtils.clamp(camRight.dot(toStorm), -0.92, 0.92).toFixed(2)
+      );
+
       this.onTelemetryCallback({
         currentWindMph: liveWindMph,
         funnelWidthYards,
@@ -1161,6 +1250,7 @@ export class SceneManager {
         chaser: chaserTelemetry,
         probe: probeResult.telemetry,
         powerFlashActive: this.powerFlashLight.intensity > 3,
+        stormStereoPan,
       });
     }
   }

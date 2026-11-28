@@ -56,6 +56,10 @@ export class StormChaserSystem {
   private radarDishNode: THREE.Object3D | null = null;
   private wheelNodes: THREE.Object3D[] = [];
   private cabLight!: THREE.PointLight;
+  private headlightBeam!: THREE.SpotLight;
+  private headlightTarget!: THREE.Object3D;
+  private lightbarAmberMat!: THREE.MeshBasicMaterial;
+  private lightbarBlueMat!: THREE.MeshBasicMaterial;
 
   private active = false;
   private cameraView: ChaserCameraView = 'chase';
@@ -93,6 +97,7 @@ export class StormChaserSystem {
   private lookPitchOffset = 0.04;
   private autoLookAtTornado = false;
   private gyroEnabled = false;
+  private firstPersonZoom: 1 | 3 | 6 = 1;
 
   private smoothCamPos = new THREE.Vector3();
   private smoothLookTarget = new THREE.Vector3();
@@ -107,6 +112,32 @@ export class StormChaserSystem {
     this.cabLight = new THREE.PointLight('#bae6fd', 1.2, 0.85);
     this.cabLight.position.set(0, 1.54, -0.25);
     this.truckGroup.add(this.cabLight);
+
+    // Pickup Truck Headlight SpotLight Beam + Amber/Blue Storm Chaser Roof Lightbar
+    this.headlightTarget = new THREE.Object3D();
+    this.headlightTarget.position.set(0, 0.2, -32);
+    this.truckGroup.add(this.headlightTarget);
+
+    this.headlightBeam = new THREE.SpotLight(
+      '#fef9c3',
+      3.5,
+      14,
+      Math.PI / 5,
+      0.45,
+      1.2
+    );
+    this.headlightBeam.position.set(0, 0.85, -2.2);
+    this.headlightBeam.target = this.headlightTarget;
+    this.truckGroup.add(this.headlightBeam);
+
+    const strobeGeo = new THREE.BoxGeometry(0.46, 0.14, 0.22);
+    this.lightbarAmberMat = new THREE.MeshBasicMaterial({ color: '#f59e0b' });
+    this.lightbarBlueMat = new THREE.MeshBasicMaterial({ color: '#38bdf8' });
+    const leftStrobe = new THREE.Mesh(strobeGeo, this.lightbarAmberMat);
+    leftStrobe.position.set(-0.28, 1.88, -0.2);
+    const rightStrobe = new THREE.Mesh(strobeGeo, this.lightbarBlueMat);
+    rightStrobe.position.set(0.28, 1.88, -0.2);
+    this.truckGroup.add(leftStrobe, rightStrobe);
 
     this.buildProceduralFallbackHierarchy();
     this.loadMultiNodeGlbModel();
@@ -449,6 +480,31 @@ export class StormChaserSystem {
     this.lookPitchOffset = THREE.MathUtils.clamp(pitchRad, -0.38, 1.25);
   }
 
+  public setFirstPersonZoom(zoom: 1 | 3 | 6) {
+    this.firstPersonZoom = zoom;
+  }
+
+  public spawnAtPoint(
+    x: number,
+    z: number,
+    tornadoPos: THREE.Vector3,
+    sampleHeight: (px: number, pz: number) => number
+  ) {
+    this.resetPhysicsState();
+    const clampedX = THREE.MathUtils.clamp(x, -49, 49);
+    const clampedZ = THREE.MathUtils.clamp(z, -49, 49);
+    this.vehiclePos.set(clampedX, sampleHeight(clampedX, clampedZ), clampedZ);
+    const toStormX = tornadoPos.x - clampedX;
+    const toStormZ = tornadoPos.z - clampedZ;
+    this.vehicleYaw = Math.atan2(-toStormX, -toStormZ);
+    this.computeCameraPose(
+      tornadoPos,
+      sampleHeight,
+      this.smoothCamPos,
+      this.smoothLookTarget
+    );
+  }
+
   private computeCameraPose(
     tornadoPos: THREE.Vector3,
     sampleHeight: (x: number, z: number) => number,
@@ -586,9 +642,10 @@ export class StormChaserSystem {
       this.radarDishNode.rotation.y = elapsed * 2.4;
     }
 
-    // Check Tornado Vortex Core Lift Trigger
+    // Check Tornado Vortex Core Lift Trigger (Disabled in First-Person Mode so observer is unaffected by storm)
     const liftRadius = damageRadius * 0.82;
     if (
+      this.cameraView !== 'first-person' &&
       !this.isAirborneInVortex &&
       distWorld < liftRadius &&
       efScale >= 1
@@ -688,6 +745,34 @@ export class StormChaserSystem {
         this.vehicleYaw,
         this.airborneTumbleRoll
       );
+    } else if (this.cameraView === 'first-person') {
+      // ======================================================================
+      // PHASE B0: ON-FOOT STORM OBSERVER WALKING (First-Person Mode)
+      // ======================================================================
+      const walkSpeed = 0.32;
+      const viewYaw = this.vehicleYaw + this.lookYawOffset;
+      const walkFwdX = -Math.sin(viewYaw);
+      const walkFwdZ = -Math.cos(viewYaw);
+      const walkRightX = Math.cos(viewYaw);
+      const walkRightZ = -Math.sin(viewYaw);
+
+      this.vehiclePos.x = THREE.MathUtils.clamp(
+        this.vehiclePos.x +
+          (walkFwdX * this.throttleInput - walkRightX * this.steerInput) *
+            walkSpeed *
+            dt,
+        -49,
+        49
+      );
+      this.vehiclePos.z = THREE.MathUtils.clamp(
+        this.vehiclePos.z +
+          (walkFwdZ * this.throttleInput - walkRightZ * this.steerInput) *
+            walkSpeed *
+            dt,
+        -49,
+        49
+      );
+      this.vehiclePos.y = sampleHeight(this.vehiclePos.x, this.vehiclePos.z);
     } else {
       // ======================================================================
       // PHASE B: CALIBRATED LIFE-SIZE HIGHWAY DRIVING & SUSPENSION PHYSICS
@@ -863,6 +948,10 @@ export class StormChaserSystem {
     });
 
     this.truckGroup.visible = this.active && this.cameraView !== 'first-person';
+    // Alternate amber/blue roof strobe lightbar
+    const strobePhase = Math.floor(elapsed * 6) % 2 === 0;
+    this.lightbarAmberMat.color.set(strobePhase ? '#fbbf24' : '#451a03');
+    this.lightbarBlueMat.color.set(strobePhase ? '#082f49' : '#38bdf8');
     if (this.dashCabRoot && this.exteriorTruckRoot) {
       const isDash = this.cameraView === 'dash';
       this.dashCabRoot.visible = isDash;
@@ -882,6 +971,18 @@ export class StormChaserSystem {
       this.smoothLookTarget.lerp(targetLook, camLerp);
     }
 
+    // Proximity camera tremor when driving inside the 0.45-mile danger zone (First-Person stays rock-steady)
+    if (
+      this.cameraView !== 'first-person' &&
+      inDangerZone &&
+      efScale >= 2 &&
+      !this.isAirborneInVortex
+    ) {
+      const tremor = (0.45 - distanceToTornadoMiles) * efScale * 0.0045;
+      this.smoothCamPos.x += (Math.random() - 0.5) * tremor;
+      this.smoothCamPos.y += (Math.random() - 0.5) * tremor;
+    }
+
     camera.position.copy(this.smoothCamPos);
     controlsTarget.copy(this.smoothLookTarget);
     camera.lookAt(this.smoothLookTarget);
@@ -899,11 +1000,13 @@ export class StormChaserSystem {
     // Because TRUCK_SCALE = 0.085, the steering wheel is ~0.048 world units from the driver's eye.
     // Setting camera.near = 0.012 ensures the 3D steering wheel, dashboard gauges, and radar laptop
     // never get clipped by the near plane!
+    const fpFov =
+      this.firstPersonZoom === 6 ? 14 : this.firstPersonZoom === 3 ? 28 : 74;
     const desiredFov =
       this.cameraView === 'dash'
         ? 70
         : this.cameraView === 'first-person'
-        ? 74
+        ? fpFov
         : 55;
     const desiredNear = 0.012;
     if (

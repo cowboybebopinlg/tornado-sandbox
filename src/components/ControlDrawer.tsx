@@ -45,6 +45,7 @@ import { GeoProjection } from '../services/GeoProjection';
 import type {
   BiomeType,
   ChaserCameraView,
+  DamageSurveyReport,
   HistoricalTornado,
   LiveTelemetry,
   MapBasemapStyle,
@@ -67,7 +68,10 @@ interface Props {
   isChaserMode: boolean;
   onToggleChaserMode: () => void;
   isFirstPersonMode: boolean;
+  isPlacingFirstPerson: boolean;
   onToggleFirstPersonMode: () => void;
+  onCancelPlaceFirstPerson: () => void;
+  onRelocateFirstPerson: () => void;
   chaserCameraView: ChaserCameraView;
   onChangeChaserCameraView: (view: ChaserCameraView) => void;
   chaserAutoLook: boolean;
@@ -86,11 +90,17 @@ interface Props {
   onResetTown: () => void;
   isMuted: boolean;
   photoCount: number;
+  missionCount: number;
   gyroEnabled: boolean;
+  firstPersonZoom: 1 | 3 | 6;
+  surveyReport: DamageSurveyReport | null;
+  onDismissSurvey: () => void;
+  onChangeFirstPersonZoom: (zoom: 1 | 3 | 6) => void;
   onToggleGyro: () => void;
   onRecalibrateGyro: () => void;
   onToggleMute: () => void;
   onOpenScrapbook: () => void;
+  onOpenMissions: () => void;
   onDeployProbe: () => void;
   onSnapPhoto: () => void;
 }
@@ -108,6 +118,7 @@ const OVERLAY_ORDER: WeatherOverlayMode[] = [
   'none',
   'noaa-nexrad',
   'radar',
+  'velocity',
   'wind',
   'swath',
   'debris',
@@ -125,7 +136,10 @@ export const ControlDrawer: React.FC<Props> = ({
   isChaserMode,
   onToggleChaserMode,
   isFirstPersonMode,
+  isPlacingFirstPerson,
   onToggleFirstPersonMode,
+  onCancelPlaceFirstPerson,
+  onRelocateFirstPerson,
   chaserCameraView,
   onChangeChaserCameraView,
   chaserAutoLook,
@@ -144,11 +158,17 @@ export const ControlDrawer: React.FC<Props> = ({
   onResetTown,
   isMuted,
   photoCount,
+  missionCount,
   gyroEnabled,
+  firstPersonZoom,
+  surveyReport,
+  onDismissSurvey,
+  onChangeFirstPersonZoom,
   onToggleGyro,
   onRecalibrateGyro,
   onToggleMute,
   onOpenScrapbook,
+  onOpenMissions,
   onDeployProbe,
   onSnapPhoto,
 }) => {
@@ -231,6 +251,13 @@ export const ControlDrawer: React.FC<Props> = ({
 
             <div className="pointer-events-auto flex items-center gap-1.5">
               <button
+                onClick={onRelocateFirstPerson}
+                className="rounded-full border border-sky-400/40 bg-slate-950/75 px-2.5 py-1.5 text-[11px] font-bold text-sky-300 backdrop-blur-md active:scale-95"
+                title="Pick a new spot on the 3D map"
+              >
+                📍 Relocate
+              </button>
+              <button
                 onClick={onToggleGyro}
                 className={`rounded-full border px-3 py-1.5 text-[11px] font-black backdrop-blur-md transition active:scale-95 ${
                   gyroEnabled
@@ -264,20 +291,122 @@ export const ControlDrawer: React.FC<Props> = ({
             </div>
           </div>
 
-          {/* Minimal Bottom Shutter Control */}
-          <div className="pointer-events-auto absolute inset-x-0 bottom-6 flex flex-col items-center gap-2">
-            <button
-              onClick={onSnapPhoto}
-              className="flex h-16 w-16 items-center justify-center rounded-full border-4 border-white bg-rose-500 text-white shadow-[0_0_28px_rgba(244,63,94,0.65)] transition hover:scale-105 active:scale-90"
-              title="Snap First-Person Storm Photo"
-            >
-              <Camera className="h-7 w-7" />
-            </button>
+          {/* Minimal Bottom Shutter, Optical Zoom (1x/3x/6x) & Walk Controls */}
+          <div className="pointer-events-auto absolute inset-x-0 bottom-5 flex flex-col items-center gap-2">
+            {/* Telephoto Zoom Lens Selector */}
+            <div className="flex items-center gap-1 rounded-full border border-white/15 bg-slate-950/75 p-1 backdrop-blur-md">
+              {([1, 3, 6] as const).map((z) => (
+                <button
+                  key={z}
+                  onClick={() => onChangeFirstPersonZoom(z)}
+                  className={`rounded-full px-2.5 py-1 text-[11px] font-black transition ${
+                    firstPersonZoom === z
+                      ? 'bg-amber-400 text-slate-950 shadow'
+                      : 'text-slate-300 hover:text-white'
+                  }`}
+                >
+                  {z}x
+                </button>
+              ))}
+            </div>
+
+            <div className="flex items-center gap-4">
+              <button
+                onPointerDown={() => onChaserThrottle(-1)}
+                onPointerUp={() => onChaserThrottle(0)}
+                onPointerLeave={() => onChaserThrottle(0)}
+                onPointerCancel={() => onChaserThrottle(0)}
+                className="flex h-11 w-11 select-none items-center justify-center rounded-full border border-white/20 bg-slate-950/75 text-slate-200 backdrop-blur-md active:scale-90 active:bg-sky-400 active:text-slate-950"
+                title="Walk Backward (S)"
+              >
+                <ArrowDown className="h-5 w-5" />
+              </button>
+
+              <button
+                onClick={onSnapPhoto}
+                className="flex h-16 w-16 items-center justify-center rounded-full border-4 border-white bg-rose-500 text-white shadow-[0_0_28px_rgba(244,63,94,0.65)] transition hover:scale-105 active:scale-90"
+                title="Snap First-Person Storm Photo"
+              >
+                <Camera className="h-7 w-7" />
+              </button>
+
+              <button
+                onPointerDown={() => onChaserThrottle(1)}
+                onPointerUp={() => onChaserThrottle(0)}
+                onPointerLeave={() => onChaserThrottle(0)}
+                onPointerCancel={() => onChaserThrottle(0)}
+                className="flex h-11 w-11 select-none items-center justify-center rounded-full border border-white/20 bg-slate-950/75 text-slate-200 backdrop-blur-md active:scale-90 active:bg-sky-400 active:text-slate-950"
+                title="Walk Forward (W)"
+              >
+                <ArrowUp className="h-5 w-5" />
+              </button>
+            </div>
+
             <span className="rounded-full bg-slate-950/70 px-3 py-0.5 text-[10px] font-bold text-slate-300 backdrop-blur">
               {gyroEnabled
-                ? 'Move & tilt phone to aim • Tap shutter to snap'
-                : 'Drag screen to look around • Tap shutter to snap'}
+                ? 'Tilt phone to aim • Use arrows/WASD to walk • Tap shutter'
+                : 'Drag to look • Use arrows/WASD to walk • Tap shutter'}
             </span>
+          </div>
+        </div>
+      )}
+
+      {/* 0c. MAP TAP-TO-PLACE BANNER FOR FIRST-PERSON ENTRY */}
+      {isPlacingFirstPerson && !isFirstPersonMode && (
+        <div className="pointer-events-none fixed inset-x-0 top-20 z-30 flex justify-center px-4">
+          <div className="pointer-events-auto flex flex-wrap items-center justify-center gap-2.5 rounded-2xl border-2 border-fuchsia-400 bg-slate-950/95 px-4 py-2.5 text-xs font-black text-white shadow-[0_0_30px_rgba(232,121,249,0.5)] backdrop-blur-xl">
+            <span className="text-fuchsia-300">
+              📍 Tap anywhere on the 3D map to drop into First-Person Mode!
+            </span>
+            <button
+              onClick={onCancelPlaceFirstPerson}
+              className="rounded-xl bg-slate-800 px-3 py-1 text-[11px] font-bold text-slate-200 hover:bg-slate-700 active:scale-95"
+            >
+              Cancel
+            </button>
+          </div>
+        </div>
+      )}
+
+      {/* 0d. WINDSHIELD RAIN STREAKS OVERLAY (Inside Precipitation Core in Dash / 1st-Person) */}
+      {(isChaserMode || isFirstPersonMode) &&
+        weather.rainIntensity > 0.25 &&
+        telemetry.chaser.distanceToTornadoMiles < 1.1 && (
+          <div
+            className="pointer-events-none fixed inset-0 z-10 opacity-30"
+            style={{
+              backgroundImage:
+                'repeating-linear-gradient(108deg, transparent 0px, transparent 28px, rgba(186,230,253,0.28) 29px, transparent 31px)',
+              backgroundSize: '90px 140px',
+            }}
+          />
+        )}
+
+      {/* 0e. NWS POST-STORM EF DAMAGE SURVEY CARD (When tapping damaged rubble in Map Mode) */}
+      {surveyReport && !isChaserMode && !isFirstPersonMode && (
+        <div className="pointer-events-none fixed inset-x-0 top-20 z-30 flex justify-center px-4">
+          <div className="pointer-events-auto flex w-full max-w-md items-start justify-between gap-3 rounded-2xl border border-amber-400/50 bg-slate-950/95 p-3.5 text-xs shadow-2xl backdrop-blur-xl">
+            <div>
+              <div className="flex items-center gap-2 font-black text-amber-300">
+                <span>📋 NWS DAMAGE SURVEY • EF{surveyReport.efRating}</span>
+                <span className="rounded bg-amber-400/20 px-1.5 py-0.5 text-[10px] text-amber-200">
+                  ~{surveyReport.estimatedWindMph} MPH
+                </span>
+              </div>
+              <div className="mt-1 font-extrabold text-white">
+                {surveyReport.damageIndicator}
+              </div>
+              <p className="mt-0.5 text-[11px] leading-snug text-slate-300">
+                {surveyReport.degreeOfDamage}
+              </p>
+            </div>
+            <button
+              onClick={onDismissSurvey}
+              className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-slate-800 text-slate-300 hover:bg-slate-700"
+              aria-label="Close Damage Survey"
+            >
+              <X className="h-4 w-4" />
+            </button>
           </div>
         </div>
       )}
@@ -294,8 +423,10 @@ export const ControlDrawer: React.FC<Props> = ({
           overlayMode={overlayMode}
           isMuted={isMuted}
           photoCount={photoCount}
+          missionCount={missionCount}
           onToggleMute={onToggleMute}
           onOpenScrapbook={onOpenScrapbook}
+          onOpenMissions={onOpenMissions}
           onOpenStormSelector={onOpenStormSelector}
           onRecenterCamera={onRecenterCamera}
           onCycleMapStyle={handleCycleMapStyle}
@@ -768,6 +899,11 @@ export const ControlDrawer: React.FC<Props> = ({
                           {
                             id: 'radar',
                             label: '🌀 Hook Scanner',
+                            icon: Radar,
+                          },
+                          {
+                            id: 'velocity',
+                            label: '🟢🔴 Velocity',
                             icon: Radar,
                           },
                           { id: 'wind', label: '💨 Wind Arrows', icon: Wind },

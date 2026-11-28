@@ -16,6 +16,7 @@ export class StormAudioService {
   private masterGain: GainNode | null = null;
 
   // Continuous soundscape nodes
+  private stormPanner: StereoPannerNode | null = null;
   private windGain: GainNode | null = null;
   private windFilter: BiquadFilterNode | null = null;
   private howlGain: GainNode | null = null;
@@ -36,6 +37,7 @@ export class StormAudioService {
   private impactBuffer: AudioBuffer | null = null;
   private lastDestroyedCount = 0;
   private lastImpactTime = 0;
+  private lastHailTime = 0;
   private muted = false;
   private initialized = false;
 
@@ -122,6 +124,11 @@ export class StormAudioService {
     this.masterGain.gain.value = this.muted ? 0 : 0.55;
     this.masterGain.connect(ctx.destination);
 
+    // Spatial stereo panner for tornado wind, howling gusts, sub-rumble & sirens
+    this.stormPanner = ctx.createStereoPanner();
+    this.stormPanner.pan.value = 0;
+    this.stormPanner.connect(this.masterGain);
+
     // 3-second procedural pink/brown noise buffer for wind, howl & thunder
     const sampleRate = ctx.sampleRate;
     const length = sampleRate * 3;
@@ -149,7 +156,7 @@ export class StormAudioService {
 
     windSrc.connect(this.windFilter);
     this.windFilter.connect(this.windGain);
-    this.windGain.connect(this.masterGain);
+    this.windGain.connect(this.stormPanner);
     windSrc.start();
 
     // 1b. High-Frequency Howling Vortex Gusts
@@ -167,7 +174,7 @@ export class StormAudioService {
 
     howlSrc.connect(howlFilter);
     howlFilter.connect(this.howlGain);
-    this.howlGain.connect(this.masterGain);
+    this.howlGain.connect(this.stormPanner);
     howlSrc.start();
 
     // 1c. Freight-Train 46 Hz Sub-Bass Vortex Rumble
@@ -177,7 +184,7 @@ export class StormAudioService {
     this.subRumbleGain = ctx.createGain();
     this.subRumbleGain.gain.value = 0;
     this.subRumbleOsc.connect(this.subRumbleGain);
-    this.subRumbleGain.connect(this.masterGain);
+    this.subRumbleGain.connect(this.stormPanner);
     this.subRumbleOsc.start();
 
     // 2. Pickup Truck Engine Gain + Fallback Sub-Oscillator
@@ -230,7 +237,7 @@ export class StormAudioService {
     this.sirenOscA.connect(sirenFilter);
     this.sirenOscB.connect(sirenFilter);
     sirenFilter.connect(this.sirenGain);
-    this.sirenGain.connect(this.masterGain);
+    this.sirenGain.connect(this.stormPanner);
     this.sirenOscA.start();
     this.sirenOscB.start();
   }
@@ -238,6 +245,14 @@ export class StormAudioService {
   public updateTelemetry(telemetry: LiveTelemetry, isPlaying: boolean): void {
     if (!this.ctx || !this.initialized || this.muted) return;
     const now = this.ctx.currentTime;
+
+    if (this.stormPanner) {
+      this.stormPanner.pan.setTargetAtTime(
+        Math.max(-0.92, Math.min(0.92, telemetry.stormStereoPan)),
+        now,
+        0.08
+      );
+    }
 
     // Trigger debris impact crash when structures are newly lifted
     if (
@@ -248,6 +263,20 @@ export class StormAudioService {
       this.lastImpactTime = now;
     }
     this.lastDestroyedCount = telemetry.destroyedCount;
+
+    // Periodic metallic hail-on-hood pings when driving near an EF2+ hail core
+    if (
+      telemetry.chaser.active &&
+      telemetry.chaser.cameraView !== 'first-person' &&
+      telemetry.chaser.distanceToTornadoMiles < 0.85 &&
+      telemetry.currentWindMph >= 110 &&
+      now - this.lastHailTime > 0.14
+    ) {
+      if (Math.random() < 0.65) {
+        this.triggerHailPing();
+      }
+      this.lastHailTime = now;
+    }
 
     // Wind roar + howl + sub-bass freight-train rumble
     const windRatio = Math.min(1, telemetry.currentWindMph / 230);
@@ -320,6 +349,23 @@ export class StormAudioService {
     src.connect(gain);
     gain.connect(this.masterGain);
     src.start();
+  }
+
+  public triggerHailPing(): void {
+    if (!this.ctx || !this.masterGain || this.muted) return;
+    const now = this.ctx.currentTime;
+    const osc = this.ctx.createOscillator();
+    osc.type = 'sine';
+    osc.frequency.setValueAtTime(1600 + Math.random() * 1400, now);
+
+    const gain = this.ctx.createGain();
+    gain.gain.setValueAtTime(0.06, now);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.055);
+
+    osc.connect(gain);
+    gain.connect(this.masterGain);
+    osc.start(now);
+    osc.stop(now + 0.06);
   }
 
   public triggerShutterClick(): void {

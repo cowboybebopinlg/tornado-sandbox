@@ -833,16 +833,14 @@ export class SceneManager {
         this.placeDownY = e.clientY;
       }
 
-      updatePointer(e.clientX, e.clientY);
-      this.raycaster.setFromCamera(this.pointer, this.camera);
-      const hits = this.raycaster.intersectObject(this.terrainMesh);
-      if (hits.length > 0) {
-        const hitPt = hits[0].point;
-        if (hitPt.distanceTo(this.tornadoPos) < 13 || this.sandboxMode) {
+      if (this.sandboxMode) {
+        updatePointer(e.clientX, e.clientY);
+        this.raycaster.setFromCamera(this.pointer, this.camera);
+        const hits = this.raycaster.intersectObject(this.terrainMesh);
+        if (hits.length > 0) {
           this.isDraggingStorm = true;
           this.controls.enabled = false;
-          this.sandboxMode = true;
-          this.targetPos = hitPt.clone();
+          this.targetPos = hits[0].point.clone();
         }
       }
     });

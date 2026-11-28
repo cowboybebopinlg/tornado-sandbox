@@ -81,3 +81,5 @@ This roadmap outlines high-impact educational, gameplay, and technical enhanceme
    - Tracks 6 kid-friendly milestones in `localStorage` (*Dorothy Probe Intercept*, *Inside the Vortex*, *Storm Photographer*, *Tornado Alley Explorer*, *Outbreak Architect*, *NWS Field Surveyor*).
 5. **Code-Splitting & Bundle Size Optimization** — ✅ *Implemented (`App.tsx`)*:
    - Lazy-loaded `StormSelectorModal`, `ScrapbookModal`, and `MissionLogModal` with `React.lazy()` + `<Suspense>`.
+6. **UI/UX Simplification & Mobile Ergonomics Pass** — ✅ *Implemented (`TopTelemetryHud.tsx`, `ControlDrawer.tsx`)*:
+   - Cut Overhead Map right-edge FABs from 7 → 4 (`Center`, `Map Style`, `Audio`, `Reset`), consolidated `Photos` & `Missions` into compact top-right pills, removed redundant bottom-dock `Storms` button (5 clean dock tabs), and stripped Drive Truck down to a slim translucent top bar + compact driving controller.

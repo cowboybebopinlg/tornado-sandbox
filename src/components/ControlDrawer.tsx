@@ -33,10 +33,11 @@ import {
   Hand,
   Layers,
   Map,
-  Navigation,
   Pause,
   Play,
   Radar,
+  Volume2,
+  VolumeX,
   Wind,
   X,
 } from 'lucide-react';
@@ -197,19 +198,11 @@ export const ControlDrawer: React.FC<Props> = ({
 
   return (
     <>
-      {/* 0. FIRST-PERSON PICKUP WINDSHIELD COCKPIT OVERLAY (Only in Drive Truck Dash View) */}
+      {/* 0. FIRST-PERSON PICKUP WINDSHIELD COCKPIT OVERLAY (Subtle A-Pillar Vignette Only) */}
       {isChaserMode && !isFirstPersonMode && activeChaserView === 'dash' && (
         <div className="pointer-events-none fixed inset-0 z-10 overflow-hidden">
-          <div className="absolute inset-x-0 top-0 h-16 bg-gradient-to-b from-slate-950/85 to-transparent" />
-          {/* Rear-View Mirror Digital Readout */}
-          <div className="absolute top-16 left-1/2 -translate-x-1/2 rounded-2xl border border-white/20 bg-slate-950/90 px-3.5 py-1 text-[10px] font-black tracking-wider text-emerald-300 shadow-2xl">
-            <span>
-              {telemetry.chaser.roadName.toUpperCase()} • HDG{' '}
-              {telemetry.chaser.headingDeg}° • BARO {telemetry.pressureMb} MB
-            </span>
-          </div>
-          <div className="absolute inset-y-0 left-0 w-4 bg-gradient-to-r from-slate-950/85 to-transparent sm:w-10" />
-          <div className="absolute inset-y-0 right-0 w-4 bg-gradient-to-l from-slate-950/85 to-transparent sm:w-10" />
+          <div className="absolute inset-y-0 left-0 w-3 bg-gradient-to-r from-slate-950/75 to-transparent sm:w-8" />
+          <div className="absolute inset-y-0 right-0 w-3 bg-gradient-to-l from-slate-950/75 to-transparent sm:w-8" />
         </div>
       )}
 
@@ -436,190 +429,155 @@ export const ControlDrawer: React.FC<Props> = ({
       )}
 
       {/* =====================================================================
-          MODE A: ARCADE STORM CHASER DRIVING GAME HUD (Dual-Thumb Mobile & Keyboard)
+          MODE A: STREAMLINED ARCADE STORM CHASER DRIVING HUD
          ===================================================================== */}
       {isChaserMode && !isFirstPersonMode && (
-        <div className="pointer-events-none fixed inset-x-0 bottom-0 z-30 flex flex-col items-center p-2.5 sm:p-4">
-          {/* Weather Probe "Inside the Vortex" Telemetry Badge */}
-          {telemetry.probe.intercepted && (
-            <div className="pointer-events-auto mb-2 flex flex-wrap items-center justify-center gap-2 rounded-2xl border border-emerald-300/60 bg-emerald-950/90 px-3.5 py-1.5 text-[11px] font-black text-emerald-200 shadow-2xl">
-              <span>🏆 PROBE INSIDE THE VORTEX!</span>
-              <span className="text-white">
-                Peak Wind: {telemetry.probe.peakProbeWindMph} MPH
+        <>
+          {/* Minimal Top Driving Bar (Replaces Overhead Map Header & Right FABs) */}
+          <div className="pointer-events-none fixed inset-x-0 top-0 z-30 flex items-center justify-between gap-2 p-2.5 sm:p-4">
+            <div className="pointer-events-auto flex items-center gap-2 rounded-full border border-white/15 bg-slate-950/80 px-3 py-1.5 text-[11px] font-black text-white backdrop-blur-md">
+              <span
+                className={
+                  telemetry.chaser.isAirborneInVortex
+                    ? 'text-fuchsia-300'
+                    : telemetry.chaser.onRoad
+                    ? 'text-emerald-300'
+                    : 'text-amber-300'
+                }
+              >
+                {telemetry.chaser.isAirborneInVortex
+                  ? `🌪️ ${telemetry.chaser.altitudeFeetAGL} ft`
+                  : `${telemetry.chaser.onRoad ? '🛣️' : '🌾'} ${
+                      telemetry.chaser.roadName
+                    }`}
               </span>
+              <span className="text-slate-500">•</span>
               <span className="text-sky-300">
-                Min Baro: {telemetry.probe.lowestProbePressureMb} mb
-              </span>
-              <span className="text-amber-300">
-                Updraft: {telemetry.probe.maxUpdraftMph} MPH
+                {telemetry.chaser.distanceToTornadoMiles} mi
               </span>
             </div>
-          )}
-          {/* Airborne in Tornado Vortex Banner OR Danger Zone Alert Banner */}
-          {telemetry.chaser.isAirborneInVortex ? (
-            <div className="pointer-events-auto mb-2 flex flex-wrap items-center justify-center gap-2.5 rounded-2xl border-2 border-fuchsia-300 bg-gradient-to-r from-fuchsia-600 via-purple-600 to-rose-600 px-4 py-2 text-xs font-black text-white shadow-[0_0_30px_rgba(232,121,249,0.75)]">
-              <Wind className="h-4 w-4 shrink-0 animate-spin" />
-              <span>
-                SUCKED INTO THE TORNADO VORTEX! ALTITUDE:{' '}
-                {telemetry.chaser.altitudeFeetAGL} FT UP!
-              </span>
+
+            <div className="pointer-events-auto flex items-center gap-1.5">
+              {/* Dash vs Truck Toggle */}
+              <div className="flex rounded-full border border-white/15 bg-slate-950/80 p-0.5 backdrop-blur-md">
+                <button
+                  onClick={() => onChangeChaserCameraView('dash')}
+                  className={`flex items-center gap-1 rounded-full px-2.5 py-1 text-[11px] font-black transition ${
+                    activeChaserView === 'dash'
+                      ? 'bg-sky-400 text-slate-950'
+                      : 'text-slate-300'
+                  }`}
+                >
+                  <Eye className="h-3 w-3" />
+                  Dash
+                </button>
+                <button
+                  onClick={() => onChangeChaserCameraView('chase')}
+                  className={`flex items-center gap-1 rounded-full px-2.5 py-1 text-[11px] font-black transition ${
+                    activeChaserView === 'chase'
+                      ? 'bg-amber-400 text-slate-950'
+                      : 'text-slate-300'
+                  }`}
+                >
+                  <Camera className="h-3 w-3" />
+                  Truck
+                </button>
+              </div>
+
               <button
-                onClick={onChaserSnapToRoad}
-                className="rounded-xl bg-white px-3 py-1 text-[11px] font-black text-slate-950 shadow hover:bg-sky-200 active:scale-95"
+                onClick={onToggleChaserAutoLook}
+                className={`flex h-8 w-8 items-center justify-center rounded-full border backdrop-blur-md transition ${
+                  chaserAutoLook
+                    ? 'border-sky-400 bg-sky-500/25 text-sky-300'
+                    : 'border-white/15 bg-slate-950/80 text-slate-300'
+                }`}
+                title="Lock View on Tornado"
               >
-                🪂 Land on Highway (R)
+                <Crosshair className="h-3.5 w-3.5" />
+              </button>
+
+              <button
+                onClick={onToggleMute}
+                className="flex h-8 w-8 items-center justify-center rounded-full border border-white/15 bg-slate-950/80 text-slate-200 backdrop-blur-md"
+                title={isMuted ? 'Unmute Audio' : 'Mute Audio'}
+              >
+                {isMuted ? (
+                  <VolumeX className="h-3.5 w-3.5 text-slate-400" />
+                ) : (
+                  <Volume2 className="h-3.5 w-3.5 text-emerald-300" />
+                )}
+              </button>
+
+              <button
+                onClick={onToggleChaserMode}
+                className="flex h-8 w-8 items-center justify-center rounded-full border border-rose-400/40 bg-slate-950/85 text-rose-300 backdrop-blur-md active:scale-95"
+                title="Exit Drive Truck"
+              >
+                <X className="h-4 w-4" />
               </button>
             </div>
-          ) : (
-            telemetry.chaser.inDangerZone && (
-              <div className="mb-2 flex animate-pulse items-center gap-2 rounded-2xl border border-rose-400 bg-rose-600/95 px-4 py-1.5 text-xs font-black text-white shadow-2xl">
-                <AlertTriangle className="h-4 w-4 shrink-0" />
+          </div>
+
+          <div className="pointer-events-none fixed inset-x-0 bottom-0 z-30 flex flex-col items-center p-2.5 sm:p-4">
+            {/* Single Context Alert Banner (Airborne OR Probe Intercept OR Danger Zone) */}
+            {telemetry.chaser.isAirborneInVortex ? (
+              <div className="pointer-events-auto mb-2 flex items-center gap-2 rounded-full border border-fuchsia-300 bg-fuchsia-700/90 px-3.5 py-1.5 text-[11px] font-black text-white shadow-xl">
+                <Wind className="h-3.5 w-3.5 animate-spin" />
+                <span>AIRBORNE {telemetry.chaser.altitudeFeetAGL} FT!</span>
+                <button
+                  onClick={onChaserSnapToRoad}
+                  className="rounded-full bg-white px-2.5 py-0.5 text-[10px] font-black text-slate-950"
+                >
+                  Land (R)
+                </button>
+              </div>
+            ) : telemetry.probe.intercepted ? (
+              <div className="pointer-events-auto mb-2 flex items-center gap-2 rounded-full border border-emerald-300/60 bg-emerald-950/90 px-3.5 py-1 text-[11px] font-black text-emerald-200 shadow-xl">
                 <span>
-                  VORTEX DANGER ZONE ({telemetry.chaser.distanceToTornadoMiles}{' '}
-                  MI)! DRIVE INTO CORE TO GET LIFTED OR FLOOR GAS TO ESCAPE!
+                  🏆 PROBE HIT: {telemetry.probe.peakProbeWindMph} MPH •{' '}
+                  {telemetry.probe.lowestProbePressureMb} mb
                 </span>
               </div>
-            )
-          )}
-
-          {/* Main Driving Controller Bar */}
-          <div className="pointer-events-auto flex w-full max-w-3xl flex-col gap-2.5 rounded-3xl border border-white/15 bg-slate-950/92 p-3 shadow-2xl backdrop-blur-2xl">
-            {/* Top Utility Row: Road Surface Badge + Snap to Road + Camera View + Target Lock + Exit */}
-            <div className="flex flex-wrap items-center justify-between gap-1.5 border-b border-white/10 pb-2">
-              <div className="flex items-center gap-1.5">
-                <span
-                  className={`inline-flex items-center gap-1 rounded-xl px-2.5 py-1 text-[11px] font-black ${
-                    telemetry.chaser.isAirborneInVortex
-                      ? 'bg-fuchsia-500/25 text-fuchsia-200 ring-1 ring-fuchsia-400'
-                      : telemetry.chaser.onRoad
-                      ? 'bg-emerald-500/20 text-emerald-300 ring-1 ring-emerald-400/40'
-                      : 'bg-amber-500/20 text-amber-300 ring-1 ring-amber-400/40'
-                  }`}
-                >
-                  {telemetry.chaser.isAirborneInVortex
-                    ? `🌪️ Airborne (${telemetry.chaser.altitudeFeetAGL} ft AGL)`
-                    : `${telemetry.chaser.onRoad ? '🛣️' : '🌾'} ${
-                        telemetry.chaser.roadName
-                      }`}
-                </span>
-
-                {(!telemetry.chaser.onRoad ||
-                  telemetry.chaser.isAirborneInVortex) && (
-                  <button
-                    onClick={onChaserSnapToRoad}
-                    className="rounded-xl bg-sky-400 px-2.5 py-1 text-[11px] font-black text-slate-950 shadow active:scale-95"
-                  >
-                    Snap to Road (R)
-                  </button>
-                )}
-              </div>
-
-              <div className="flex flex-wrap items-center gap-1.5">
-                {/* Deploy Weather Probe ("Turtle" Pod) */}
-                <button
-                  onClick={onDeployProbe}
-                  className={`flex items-center gap-1 rounded-xl px-2.5 py-1 text-[11px] font-black transition active:scale-95 ${
-                    telemetry.probe.intercepted
-                      ? 'bg-emerald-400 text-slate-950 shadow'
-                      : telemetry.probe.deployed
-                      ? 'bg-sky-500/25 text-sky-200 ring-1 ring-sky-400'
-                      : 'bg-orange-500/20 text-orange-300 ring-1 ring-orange-400/40 hover:bg-orange-500/30'
-                  }`}
-                  title="Drop Armored Weather Probe Ahead of Tornado"
-                >
-                  📡 {telemetry.probe.deployed ? 'Re-Drop Probe' : 'Drop Probe'}
-                </button>
-
-                {/* Snap Windshield / Chaser Photo */}
-                <button
-                  onClick={onSnapPhoto}
-                  className="flex items-center gap-1 rounded-xl bg-fuchsia-500/20 px-2.5 py-1 text-[11px] font-black text-fuchsia-200 ring-1 ring-fuchsia-400/40 transition hover:bg-fuchsia-500/30 active:scale-95"
-                  title="Snap Stamped Storm Chaser Photo"
-                >
-                  📸 Snap
-                </button>
-
-                {/* 1st-Person Dash vs 3rd-Person Truck Toggle (Driving Mode Only) */}
-                <div className="flex rounded-xl bg-slate-900 p-0.5 ring-1 ring-white/10">
-                  <button
-                    onClick={() => onChangeChaserCameraView('dash')}
-                    className={`flex items-center gap-1 rounded-lg px-2 py-1 text-[11px] font-black transition ${
-                      activeChaserView === 'dash'
-                        ? 'bg-sky-400 text-slate-950 shadow'
-                        : 'text-slate-300'
-                    }`}
-                  >
-                    <Eye className="h-3 w-3" />
-                    Dash
-                  </button>
-                  <button
-                    onClick={() => onChangeChaserCameraView('chase')}
-                    className={`flex items-center gap-1 rounded-lg px-2 py-1 text-[11px] font-black transition ${
-                      activeChaserView === 'chase'
-                        ? 'bg-amber-400 text-slate-950 shadow'
-                        : 'text-slate-300'
-                    }`}
-                  >
-                    <Camera className="h-3 w-3" />
-                    Truck
-                  </button>
+            ) : (
+              telemetry.chaser.inDangerZone && (
+                <div className="mb-2 flex animate-pulse items-center gap-1.5 rounded-full border border-rose-400 bg-rose-600/90 px-3.5 py-1 text-[11px] font-black text-white shadow-xl">
+                  <AlertTriangle className="h-3.5 w-3.5" />
+                  <span>
+                    DANGER ZONE ({telemetry.chaser.distanceToTornadoMiles} MI)
+                  </span>
                 </div>
+              )
+            )}
 
-                {/* Lock Camera on Tornado Toggle */}
-                <button
-                  onClick={onToggleChaserAutoLook}
-                  className={`flex items-center gap-1 rounded-xl px-2.5 py-1 text-[11px] font-black transition ${
-                    chaserAutoLook
-                      ? 'bg-sky-500/25 text-sky-300 ring-1 ring-sky-400'
-                      : 'bg-slate-800 text-slate-300'
-                  }`}
-                  title="Auto-Point Camera at Tornado (L) or Drag Screen to Free-Look"
-                >
-                  <Crosshair className="h-3 w-3" />
-                  {chaserAutoLook ? 'Locked on Storm' : 'Free-Look'}
-                </button>
-
-                {/* Exit Chaser Mode */}
-                <button
-                  onClick={onToggleChaserMode}
-                  className="flex items-center gap-1 rounded-xl bg-rose-500/20 px-2.5 py-1 text-[11px] font-black text-rose-300 ring-1 ring-rose-400/30 hover:bg-rose-500/30"
-                >
-                  <X className="h-3.5 w-3.5" />
-                  Map View
-                </button>
-              </div>
-            </div>
-
-            {/* Bottom Game Controller Row: Left Thumb Steering + Center Speedometer + Right Thumb Gas/Brake */}
-            <div className="grid grid-cols-12 items-center gap-2">
-              {/* LEFT THUMB ZONE: Steering Wheel Left / Right Buttons (4 cols) */}
-              <div className="col-span-5 grid grid-cols-2 gap-1.5 sm:col-span-4">
+            {/* Compact Driving Controller */}
+            <div className="pointer-events-auto grid w-full max-w-2xl grid-cols-12 items-center gap-2 rounded-3xl border border-white/15 bg-slate-950/88 p-2.5 shadow-2xl backdrop-blur-2xl">
+              {/* LEFT: Steering */}
+              <div className="col-span-4 grid grid-cols-2 gap-1.5">
                 <button
                   onPointerDown={() => onChaserSteering(1)}
                   onPointerUp={() => onChaserSteering(0)}
                   onPointerLeave={() => onChaserSteering(0)}
                   onPointerCancel={() => onChaserSteering(0)}
-                  className="flex h-14 select-none flex-col items-center justify-center rounded-2xl border border-white/15 bg-slate-800 text-white shadow-lg active:scale-95 active:bg-sky-400 active:text-slate-950"
+                  className="flex h-14 select-none items-center justify-center rounded-2xl border border-white/15 bg-slate-800 text-white active:scale-95 active:bg-sky-400 active:text-slate-950"
+                  aria-label="Steer Left"
                 >
-                  <ArrowLeft className="h-5 w-5" />
-                  <span className="text-[10px] font-black">LEFT (A)</span>
+                  <ArrowLeft className="h-6 w-6" />
                 </button>
-
                 <button
                   onPointerDown={() => onChaserSteering(-1)}
                   onPointerUp={() => onChaserSteering(0)}
                   onPointerLeave={() => onChaserSteering(0)}
                   onPointerCancel={() => onChaserSteering(0)}
-                  className="flex h-14 select-none flex-col items-center justify-center rounded-2xl border border-white/15 bg-slate-800 text-white shadow-lg active:scale-95 active:bg-sky-400 active:text-slate-950"
+                  className="flex h-14 select-none items-center justify-center rounded-2xl border border-white/15 bg-slate-800 text-white active:scale-95 active:bg-sky-400 active:text-slate-950"
+                  aria-label="Steer Right"
                 >
-                  <ArrowRight className="h-5 w-5" />
-                  <span className="text-[10px] font-black">RIGHT (D)</span>
+                  <ArrowRight className="h-6 w-6" />
                 </button>
               </div>
 
-              {/* CENTER: Digital Speedometer, Gear, RPM Bar & Tornado Rangefinder (4 cols) */}
-              <div className="col-span-2 flex flex-col items-center justify-center rounded-2xl bg-slate-900 px-2 py-1.5 text-center sm:col-span-4">
-                <div className="flex items-baseline gap-1.5">
+              {/* CENTER: Speedometer + Probe/Snap Pills */}
+              <div className="col-span-4 flex flex-col items-center justify-center gap-1">
+                <div className="flex items-baseline gap-1">
                   <span className="rounded bg-slate-800 px-1.5 py-0.5 font-mono text-[10px] font-black text-sky-300">
                     {telemetry.chaser.gearLabel}
                   </span>
@@ -630,52 +588,58 @@ export const ControlDrawer: React.FC<Props> = ({
                     MPH
                   </span>
                 </div>
-                {/* Live Engine RPM Bar */}
-                <div className="mt-1 hidden h-1.5 w-full max-w-[140px] overflow-hidden rounded-full bg-slate-800 sm:block">
-                  <div
-                    style={{
-                      width: `${Math.min(
-                        100,
-                        Math.round((telemetry.chaser.engineRpm / 6400) * 100)
-                      )}%`,
-                    }}
-                    className="h-full bg-gradient-to-r from-emerald-400 via-amber-400 to-rose-500 transition-all duration-75"
-                  />
-                </div>
-                <div className="mt-0.5 hidden text-[10px] font-bold text-slate-400 sm:block">
-                  {telemetry.chaser.isAirborneInVortex
-                    ? `Alt: ${telemetry.chaser.altitudeFeetAGL} ft AGL`
-                    : `Storm: ${telemetry.chaser.distanceToTornadoMiles} mi away`}
+                <div className="flex items-center gap-1">
+                  <button
+                    onClick={onDeployProbe}
+                    className="rounded-lg bg-orange-500/20 px-2 py-0.5 text-[10px] font-black text-orange-300 ring-1 ring-orange-400/40 active:scale-95"
+                    title="Drop Weather Probe"
+                  >
+                    📡 Probe
+                  </button>
+                  <button
+                    onClick={onSnapPhoto}
+                    className="rounded-lg bg-fuchsia-500/20 px-2 py-0.5 text-[10px] font-black text-fuchsia-200 ring-1 ring-fuchsia-400/40 active:scale-95"
+                    title="Snap Photo"
+                  >
+                    📸
+                  </button>
+                  {!telemetry.chaser.onRoad && (
+                    <button
+                      onClick={onChaserSnapToRoad}
+                      className="rounded-lg bg-sky-400 px-2 py-0.5 text-[10px] font-black text-slate-950 active:scale-95"
+                    >
+                      Road
+                    </button>
+                  )}
                 </div>
               </div>
 
-              {/* RIGHT THUMB ZONE: Brake/Reverse & Gas Pedals (4 cols) */}
-              <div className="col-span-5 grid grid-cols-2 gap-1.5 sm:col-span-4">
+              {/* RIGHT: Brake / Gas */}
+              <div className="col-span-4 grid grid-cols-2 gap-1.5">
                 <button
                   onPointerDown={() => onChaserThrottle(-1)}
                   onPointerUp={() => onChaserThrottle(0)}
                   onPointerLeave={() => onChaserThrottle(0)}
                   onPointerCancel={() => onChaserThrottle(0)}
-                  className="flex h-14 select-none flex-col items-center justify-center rounded-2xl border border-white/15 bg-slate-800 text-rose-300 shadow-lg active:scale-95 active:bg-rose-500 active:text-white"
+                  className="flex h-14 select-none items-center justify-center rounded-2xl border border-white/15 bg-slate-800 text-rose-300 active:scale-95 active:bg-rose-500 active:text-white"
+                  aria-label="Brake or Reverse"
                 >
-                  <ArrowDown className="h-5 w-5" />
-                  <span className="text-[10px] font-black">BRAKE / REV</span>
+                  <ArrowDown className="h-6 w-6" />
                 </button>
-
                 <button
                   onPointerDown={() => onChaserThrottle(1)}
                   onPointerUp={() => onChaserThrottle(0)}
                   onPointerLeave={() => onChaserThrottle(0)}
                   onPointerCancel={() => onChaserThrottle(0)}
-                  className="flex h-14 select-none flex-col items-center justify-center rounded-2xl border border-emerald-400/50 bg-emerald-400 text-slate-950 shadow-lg active:scale-95 active:bg-emerald-300"
+                  className="flex h-14 select-none items-center justify-center rounded-2xl border border-emerald-400/50 bg-emerald-400 text-slate-950 active:scale-95 active:bg-emerald-300"
+                  aria-label="Gas Pedal"
                 >
-                  <ArrowUp className="h-5 w-5" />
-                  <span className="text-[10px] font-black">GAS (W)</span>
+                  <ArrowUp className="h-6 w-6" />
                 </button>
               </div>
             </div>
           </div>
-        </div>
+        </>
       )}
 
       {/* =====================================================================
@@ -1117,20 +1081,11 @@ export const ControlDrawer: React.FC<Props> = ({
               </button>
             </div>
 
-            {/* 6 Clean Mobile Navigation Pills */}
-            <div className="grid grid-cols-6 gap-1 border-t border-white/10 pt-2">
-              <DockButton
-                icon={Navigation}
-                label="Storms"
-                active={false}
-                onClick={() => {
-                  setOpenPanel('none');
-                  onOpenStormSelector();
-                }}
-              />
+            {/* 5 Clean Mobile Navigation Pills (Storm selector is in Top Header Pill) */}
+            <div className="grid grid-cols-5 gap-1.5 border-t border-white/10 pt-2">
               <DockButton
                 icon={Car}
-                label="Truck"
+                label="Drive Truck"
                 active={isChaserMode}
                 highlight
                 onClick={() => {
@@ -1155,13 +1110,13 @@ export const ControlDrawer: React.FC<Props> = ({
               />
               <DockButton
                 icon={Gauge}
-                label="Lab"
+                label="Power Lab"
                 active={openPanel === 'lab'}
                 onClick={() => togglePanel('lab')}
               />
               <DockButton
                 icon={Map}
-                label="Map"
+                label="Map & Radar"
                 active={openPanel === 'layers'}
                 onClick={() => togglePanel('layers')}
               />

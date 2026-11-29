@@ -83,3 +83,21 @@ This roadmap outlines high-impact educational, gameplay, and technical enhanceme
    - Lazy-loaded `StormSelectorModal`, `ScrapbookModal`, and `MissionLogModal` with `React.lazy()` + `<Suspense>`.
 6. **UI/UX Simplification & Mobile Ergonomics Pass** — ✅ *Implemented (`TopTelemetryHud.tsx`, `ControlDrawer.tsx`)*:
    - Cut Overhead Map right-edge FABs from 7 → 4 (`Center`, `Map Style`, `Audio`, `Reset`), consolidated `Photos` & `Missions` into compact top-right pills, removed redundant bottom-dock `Storms` button (5 clean dock tabs), and stripped Drive Truck down to a slim translucent top bar + compact driving controller.
+
+---
+
+## Phase 7: Google Play Store Transition, Mobile UX & Free/Paid Architecture *(In Progress)*
+1. **Streamlined Storm Start Flow & Further UI/UX Cleanup** — ✅ *Implemented (`StormSelectorModal.tsx`)*:
+   - Added 1-tap **`Watch 3D`**, **`🚗 Drive`**, and **`📷 1st-Per`** launch buttons directly on the centered Turnstile storm card, keeping the full Dossier & Custom Setup one tap below.
+2. **Dual-Thumbstick Mobile Truck Controls** — ✅ *Implemented (`VirtualThumbstick.tsx`, `ControlDrawer.tsx`)*:
+   - Replaced discrete tap buttons with multi-touch proportional **Dual Virtual Thumbsticks** (Left stick = analog steering `[-1, +1]`; Right stick = smooth throttle/brake/reverse `[-1, +1]`).
+3. **Free vs. Paid App Architecture (`EntitlementService` — Option A: Single App + One-Time IAP)** — 🟡 *Scaffolding Ready (`EntitlementService.ts`, `ProUnlockModal.tsx`)*:
+   - **Chosen Model**: Single free Google Play app with a one-time non-consumable **Google Play Billing** unlock (*"Unlock Full Storm Archive"* — zero ads, zero subscriptions) behind a kid-safe **Parental Gate** for Families Policy compliance.
+   - Free tier includes 5 signature storms + Overhead 3D Replay + Drive Truck; Pro IAP unlocks all 15 historical storms, Build-Your-Own Outbreak, First-Person Gyro Mode, and Deployable Weather Probes.
+4. **Capacitor Android Wrapper & Native Polish**:
+   - Wrap the `dist/` Vite build via `@capacitor/android` targeting API 35+, handle Android hardware Back button & background audio/render pause, add safe-area insets + keep-awake, and integrate native Share/Gallery export for Scrapbook photos.
+5. **Play Store Assets, Offline Hardening & Compliance**:
+   - Generate PNG & adaptive Android icons (`192×192`, `512×512`), `1024×500` feature graphic, and phone/tablet screenshots.
+   - Add an "About & Attribution" screen (NOAA, OSM, Esri, AWS, Kenney CC0) — ✅ *Implemented (`CreditsModal.tsx`)*, host a public Privacy Policy URL, complete Play Console Data Safety & IARC rating, and configure release `.aab` signing + Closed Testing track.
+6. **Cross-Platform Achievements (`Google Play Games` & `Apple Game Center`)** — ✅ *Hooks Ready (`PlatformAchievementsService.ts`)*:
+   - Maps all 6 Mission Log badges to `gpgs_*` (Google Play Games) and `gc_*` (future Apple Game Center) achievement IDs via a unified native bridge.

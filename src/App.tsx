@@ -4,9 +4,11 @@
 
 import { Suspense, lazy, useEffect, useRef, useState } from 'react';
 import { ControlDrawer } from './components/ControlDrawer';
+import { StormSelectorModal } from './components/StormSelectorModal';
 import { HISTORICAL_TORNADOES } from './data/historicalTornadoes';
 import { SceneManager } from './engine/SceneManager';
 import { GyroOrientationService } from './services/GyroOrientationService';
+import { PlatformAchievementsService } from './services/PlatformAchievementsService';
 import { StormAudioService } from './services/StormAudioService';
 import type {
   ChaserCameraView,
@@ -20,19 +22,34 @@ import type {
   WeatherSettings,
 } from './types/sandbox';
 
-const StormSelectorModal = lazy(() =>
-  import('./components/StormSelectorModal').then((m) => ({
-    default: m.StormSelectorModal,
-  }))
-);
 const ScrapbookModal = lazy(() =>
   import('./components/ScrapbookModal').then((m) => ({
     default: m.ScrapbookModal,
   }))
 );
+const StormDetailsModal = lazy(() =>
+  import('./components/StormDetailsModal').then((m) => ({
+    default: m.StormDetailsModal,
+  }))
+);
 const MissionLogModal = lazy(() =>
   import('./components/MissionLogModal').then((m) => ({
     default: m.MissionLogModal,
+  }))
+);
+const HamburgerMenuDrawer = lazy(() =>
+  import('./components/HamburgerMenuDrawer').then((m) => ({
+    default: m.HamburgerMenuDrawer,
+  }))
+);
+const AppSettingsModal = lazy(() =>
+  import('./components/AppSettingsModal').then((m) => ({
+    default: m.AppSettingsModal,
+  }))
+);
+const CreditsModal = lazy(() =>
+  import('./components/CreditsModal').then((m) => ({
+    default: m.CreditsModal,
   }))
 );
 
@@ -93,6 +110,10 @@ export function App() {
     HISTORICAL_TORNADOES[0]
   );
   const [isSelectorOpen, setIsSelectorOpen] = useState(true);
+  const [isStormDetailsOpen, setIsStormDetailsOpen] = useState(false);
+  const [isMenuOpen, setIsMenuOpen] = useState(false);
+  const [isSettingsOpen, setIsSettingsOpen] = useState(false);
+  const [isCreditsOpen, setIsCreditsOpen] = useState(false);
   const [isScrapbookOpen, setIsScrapbookOpen] = useState(false);
   const [isMissionsOpen, setIsMissionsOpen] = useState(false);
   const [unlockedMissions, setUnlockedMissions] = useState<string[]>(
@@ -109,7 +130,7 @@ export function App() {
   const [photoToast, setPhotoToast] = useState<string | null>(null);
   const [hasLaunchedOnce, setHasLaunchedOnce] = useState(false);
   const [progress, setProgress] = useState(0);
-  const [isPlaying, setIsPlaying] = useState(true);
+  const [isPlaying, setIsPlaying] = useState(false);
   const [isSandbox, setIsSandbox] = useState(false);
   const [isChaserMode, setIsChaserMode] = useState(false);
   const [isFirstPersonMode, setIsFirstPersonMode] = useState(false);
@@ -171,9 +192,11 @@ export function App() {
     },
     powerFlashActive: false,
     stormStereoPan: 0,
+    lastDamagedCategory: null,
   });
 
   const unlockMission = (id: string) => {
+    void PlatformAchievementsService.unlockAchievement(id);
     setUnlockedMissions((prev) => {
       if (prev.includes(id)) return prev;
       const next = [...prev, id];
@@ -205,7 +228,8 @@ export function App() {
         else if (evt === 'probe-intercept') audio.triggerProbeIntercept();
       }
     );
-    engine.loadHistoricalTornado(HISTORICAL_TORNADOES[0]);
+    // Keep engine idle/paused on initial startup until user launches a storm from the Turnstile/Overview!
+    engine.setPlaying(false);
     engine.setWeatherOverlay(INITIAL_OVERLAY);
     engine.setOnSurveySelect((report) => {
       setSurveyReport(report);
@@ -224,10 +248,29 @@ export function App() {
   }, []);
 
   useEffect(() => {
-    audioRef.current?.updateTelemetry(telemetry, isPlaying);
+    const activePlayback = isPlaying && !isSelectorOpen;
+    engineRef.current?.setPlaying(activePlayback);
+    audioRef.current?.updateTelemetry(telemetry, activePlayback);
     if (telemetry.probe.intercepted) unlockMission('probe-intercept');
     if (telemetry.chaser.isAirborneInVortex) unlockMission('vortex-lift');
-  }, [telemetry, isPlaying]);
+    if (
+      telemetry.chaser.active &&
+      telemetry.chaser.distanceToTornadoMiles < 0.35 &&
+      weather.efScale >= 5
+    ) {
+      unlockMission('ef5-survivor');
+    }
+    if (
+      telemetry.chaser.active &&
+      !telemetry.chaser.onRoad &&
+      telemetry.chaser.vehicleSpeedMph >= 30
+    ) {
+      unlockMission('offroad-wrangler');
+    }
+    if (weather.timeOfDay < 0.3 && telemetry.chaser.active) {
+      unlockMission('night-chaser');
+    }
+  }, [telemetry, isPlaying, isSelectorOpen, weather.efScale, weather.timeOfDay]);
 
   useEffect(() => {
     try {
@@ -414,6 +457,9 @@ export function App() {
   const handleOverlayChange = (mode: WeatherOverlayMode) => {
     setOverlayMode(mode);
     engineRef.current?.setWeatherOverlay(mode);
+    if (mode === 'noaa-nexrad' || mode === 'velocity') {
+      unlockMission('radar-meteorologist');
+    }
   };
 
   const handleToggleMute = () => {
@@ -435,7 +481,11 @@ export function App() {
     if (!entry) return;
     audioRef.current?.triggerShutterClick();
     unlockMission('storm-photographer');
-    setPhotos((prev) => [entry, ...prev].slice(0, 12));
+    setPhotos((prev) => {
+      const next = [entry, ...prev].slice(0, 12);
+      if (next.length >= 5) unlockMission('paparazzi-pro');
+      return next;
+    });
     setPhotoToast(`Saved snapshot of ${entry.stormName}!`);
     window.setTimeout(() => setPhotoToast(null), 2400);
   };
@@ -454,14 +504,53 @@ export function App() {
         </div>
       )}
 
-      {/* Stage 1 & 2: Lazy-Loaded Modals for Fast Mobile Initial Viewport */}
+      {/* Stage 1 & 2: Eagerly Rendered Turnstile & Overview (Zero 3D Map Flash on Startup) */}
+      <StormSelectorModal
+        isOpen={isSelectorOpen}
+        currentTornado={selectedTornado}
+        canDismiss={hasLaunchedOnce}
+        onInspectMoment={() => unlockMission('storm-historian')}
+        onStartSimulation={handleStartSimulation}
+        onClose={() => setIsSelectorOpen(false)}
+      />
+
+      {/* Lazy-Loaded Secondary Modals */}
       <Suspense fallback={null}>
-        <StormSelectorModal
-          isOpen={isSelectorOpen}
-          currentTornado={selectedTornado}
-          canDismiss={hasLaunchedOnce}
-          onStartSimulation={handleStartSimulation}
-          onClose={() => setIsSelectorOpen(false)}
+        <StormDetailsModal
+          isOpen={isStormDetailsOpen}
+          storm={selectedTornado}
+          onInspectMoment={() => unlockMission('storm-historian')}
+          onClose={() => setIsStormDetailsOpen(false)}
+        />
+
+        <HamburgerMenuDrawer
+          isOpen={isMenuOpen}
+          selectedTornado={selectedTornado}
+          photoCount={photos.length}
+          missionCount={unlockedMissions.length}
+          onClose={() => setIsMenuOpen(false)}
+          onOpenCurrentStormDetails={() => setIsStormDetailsOpen(true)}
+          onOpenStormArchive={() => setIsSelectorOpen(true)}
+          onOpenSettings={() => setIsSettingsOpen(true)}
+          onOpenScrapbook={() => setIsScrapbookOpen(true)}
+          onOpenMissions={() => setIsMissionsOpen(true)}
+          onOpenCredits={() => setIsCreditsOpen(true)}
+        />
+
+        <AppSettingsModal
+          isOpen={isSettingsOpen}
+          terrain={terrain}
+          weather={weather}
+          isMuted={isMuted}
+          onChangeTerrain={handleTerrainChange}
+          onChangeWeather={handleWeatherChange}
+          onToggleMute={handleToggleMute}
+          onClose={() => setIsSettingsOpen(false)}
+        />
+
+        <CreditsModal
+          isOpen={isCreditsOpen}
+          onClose={() => setIsCreditsOpen(false)}
         />
 
         <ScrapbookModal
@@ -484,7 +573,6 @@ export function App() {
       {/* Stage 3: Interactive 3D HUD, Storm Chaser Driving Dashboard & Slim Bottom Dock */}
       <ControlDrawer
         selectedTornado={selectedTornado}
-        onOpenStormSelector={() => setIsSelectorOpen(true)}
         progress={progress}
         onSeekProgress={(val) => {
           setProgress(val);
@@ -539,6 +627,7 @@ export function App() {
         onToggleGyro={() => void handleEnableGyro(!gyroEnabled)}
         onRecalibrateGyro={() => gyroRef.current?.recalibrate()}
         onToggleMute={handleToggleMute}
+        onOpenMenu={() => setIsMenuOpen(true)}
         onOpenScrapbook={() => setIsScrapbookOpen(true)}
         onOpenMissions={() => setIsMissionsOpen(true)}
         onDeployProbe={handleDeployProbe}

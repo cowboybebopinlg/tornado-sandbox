@@ -17,10 +17,7 @@
 import React, { useState } from 'react';
 import {
   AlertTriangle,
-  ArrowDown,
   ArrowLeft,
-  ArrowRight,
-  ArrowUp,
   BookOpen,
   Camera,
   Car,
@@ -56,10 +53,10 @@ import type {
 } from '../types/sandbox';
 import { MaterialSlider } from './MaterialSlider';
 import { TopTelemetryHud } from './TopTelemetryHud';
+import { VirtualThumbstick } from './VirtualThumbstick';
 
 interface Props {
   selectedTornado: HistoricalTornado;
-  onOpenStormSelector: () => void;
   progress: number;
   onSeekProgress: (val: number) => void;
   isPlaying: boolean;
@@ -100,6 +97,7 @@ interface Props {
   onToggleGyro: () => void;
   onRecalibrateGyro: () => void;
   onToggleMute: () => void;
+  onOpenMenu: () => void;
   onOpenScrapbook: () => void;
   onOpenMissions: () => void;
   onDeployProbe: () => void;
@@ -127,7 +125,6 @@ const OVERLAY_ORDER: WeatherOverlayMode[] = [
 
 export const ControlDrawer: React.FC<Props> = ({
   selectedTornado,
-  onOpenStormSelector,
   progress,
   onSeekProgress,
   isPlaying,
@@ -168,6 +165,7 @@ export const ControlDrawer: React.FC<Props> = ({
   onToggleGyro,
   onRecalibrateGyro,
   onToggleMute,
+  onOpenMenu,
   onOpenScrapbook,
   onOpenMissions,
   onDeployProbe,
@@ -206,93 +204,73 @@ export const ControlDrawer: React.FC<Props> = ({
         </div>
       )}
 
-      {/* 0b. DEDICATED FIRST-PERSON GYRO & STORM PHOTOGRAPHER MODE (Minimalist Immersive UI) */}
+      {/* 0b. DEDICATED FIRST-PERSON GYRO & STORM PHOTOGRAPHER MODE (Ultra-Clean Viewfinder) */}
       {isFirstPersonMode && (
         <div className="pointer-events-none fixed inset-0 z-30">
-          {/* Subtle rule-of-thirds viewfinder grid */}
-          <div className="absolute inset-0 grid grid-cols-3 grid-rows-3 opacity-20">
-            <div className="border-r border-b border-white/40" />
-            <div className="border-r border-b border-white/40" />
-            <div className="border-b border-white/40" />
-            <div className="border-r border-b border-white/40" />
-            <div className="border-r border-b border-white/40" />
-            <div className="border-b border-white/40" />
-            <div className="border-r border-white/40" />
-            <div className="border-r border-white/40" />
-            <div />
+          {/* Subtle Viewfinder Corner Brackets */}
+          <div className="pointer-events-none fixed inset-5 sm:inset-8">
+            <div className="absolute top-0 left-0 h-5 w-5 border-t-2 border-l-2 border-white/35" />
+            <div className="absolute top-0 right-0 h-5 w-5 border-t-2 border-r-2 border-white/35" />
+            <div className="absolute bottom-0 left-0 h-5 w-5 border-b-2 border-l-2 border-white/35" />
+            <div className="absolute bottom-0 right-0 h-5 w-5 border-b-2 border-r-2 border-white/35" />
           </div>
 
-          {/* Center Focus Reticle */}
-          <div className="absolute top-1/2 left-1/2 h-9 w-9 -translate-x-1/2 -translate-y-1/2 rounded-full border border-white/45">
-            <div className="absolute top-1/2 left-1/2 h-1.5 w-1.5 -translate-x-1/2 -translate-y-1/2 rounded-full bg-amber-400" />
-          </div>
-
-          {/* Minimal Top Bar: Compact Telemetry on Left + Gyro/Scrapbook/Exit on Right */}
+          {/* Minimal Top Bar: Clear Exit Pill on Left + Compact Location + Gyro/Relocate on Right */}
           <div className="flex items-center justify-between gap-2 p-3 sm:p-4">
-            <div className="pointer-events-auto flex items-center gap-2 rounded-full border border-white/15 bg-slate-950/75 px-3.5 py-1.5 text-[11px] font-black text-white backdrop-blur-md">
-              <span className="h-2 w-2 animate-pulse rounded-full bg-rose-500" />
-              <span className="truncate max-w-[38vw] sm:max-w-none">
-                {selectedTornado.name}
-              </span>
-              <span className="text-sky-300">
-                {telemetry.chaser.distanceToTornadoMiles} mi
-              </span>
-              <span className="text-amber-300">
-                {telemetry.currentWindMph} mph
-              </span>
+            <div className="pointer-events-auto flex items-center gap-2">
+              <button
+                onClick={onToggleFirstPersonMode}
+                className="flex items-center gap-1.5 rounded-full border border-white/20 bg-slate-950/85 px-3.5 py-2 text-xs font-black text-white shadow-lg backdrop-blur-md hover:bg-slate-900 active:scale-95"
+              >
+                <ArrowLeft className="h-4 w-4 text-sky-400" />
+                <span>Exit</span>
+              </button>
+
+              <div className="hidden items-center gap-2 rounded-full border border-white/15 bg-slate-950/75 px-3 py-1.5 text-[11px] font-black text-white backdrop-blur-md sm:flex">
+                <span className="truncate">{selectedTornado.name}</span>
+                <span className="text-sky-300">
+                  {telemetry.chaser.distanceToTornadoMiles} mi
+                </span>
+              </div>
             </div>
 
             <div className="pointer-events-auto flex items-center gap-1.5">
               <button
                 onClick={onRelocateFirstPerson}
-                className="rounded-full border border-sky-400/40 bg-slate-950/75 px-2.5 py-1.5 text-[11px] font-bold text-sky-300 backdrop-blur-md active:scale-95"
+                className="flex items-center gap-1.5 rounded-full border border-white/15 bg-slate-950/80 px-3 py-2 text-xs font-black text-sky-300 backdrop-blur-md active:scale-95"
                 title="Pick a new spot on the 3D map"
               >
-                📍 Relocate
+                📍 Move
               </button>
               <button
                 onClick={onToggleGyro}
-                className={`rounded-full border px-3 py-1.5 text-[11px] font-black backdrop-blur-md transition active:scale-95 ${
+                className={`flex items-center gap-1.5 rounded-full border px-3 py-2 text-xs font-black backdrop-blur-md transition active:scale-95 ${
                   gyroEnabled
                     ? 'border-emerald-400 bg-emerald-500/25 text-emerald-200'
-                    : 'border-white/15 bg-slate-950/75 text-slate-200'
+                    : 'border-white/15 bg-slate-950/80 text-slate-200'
                 }`}
               >
-                🧭 {gyroEnabled ? 'Gyro ON' : 'Gyro'}
+                🧭 {gyroEnabled ? 'Gyro' : 'Drag'}
               </button>
               {gyroEnabled && (
                 <button
                   onClick={onRecalibrateGyro}
-                  className="rounded-full border border-sky-400/40 bg-slate-950/75 px-2.5 py-1.5 text-[11px] font-bold text-sky-300 backdrop-blur-md active:scale-95"
+                  className="rounded-full border border-sky-400/40 bg-slate-950/80 px-3 py-2 text-xs font-bold text-sky-300 backdrop-blur-md active:scale-95"
                 >
                   Zero
                 </button>
               )}
-              <button
-                onClick={onOpenScrapbook}
-                className="rounded-full border border-white/15 bg-slate-950/75 px-2.5 py-1.5 text-[11px] font-black text-fuchsia-300 backdrop-blur-md active:scale-95"
-              >
-                📸 {photoCount}
-              </button>
-              <button
-                onClick={onToggleFirstPersonMode}
-                className="flex h-8 w-8 items-center justify-center rounded-full border border-rose-400/40 bg-slate-950/80 text-rose-300 backdrop-blur-md active:scale-95"
-                aria-label="Exit First-Person Mode"
-              >
-                <X className="h-4 w-4" />
-              </button>
             </div>
           </div>
 
-          {/* Minimal Bottom Shutter, Optical Zoom (1x/3x/6x) & Walk Controls */}
-          <div className="pointer-events-auto absolute inset-x-0 bottom-5 flex flex-col items-center gap-2">
-            {/* Telephoto Zoom Lens Selector */}
-            <div className="flex items-center gap-1 rounded-full border border-white/15 bg-slate-950/75 p-1 backdrop-blur-md">
+          {/* Minimal Bottom Optical Zoom (1x/3x/6x) & Shutter */}
+          <div className="pointer-events-auto absolute inset-x-0 bottom-5 flex flex-col items-center gap-2.5">
+            <div className="flex items-center gap-1 rounded-full border border-white/15 bg-slate-950/80 p-1 backdrop-blur-md">
               {([1, 3, 6] as const).map((z) => (
                 <button
                   key={z}
                   onClick={() => onChangeFirstPersonZoom(z)}
-                  className={`rounded-full px-2.5 py-1 text-[11px] font-black transition ${
+                  className={`rounded-full px-3 py-1 text-xs font-black transition ${
                     firstPersonZoom === z
                       ? 'bg-amber-400 text-slate-950 shadow'
                       : 'text-slate-300 hover:text-white'
@@ -303,43 +281,13 @@ export const ControlDrawer: React.FC<Props> = ({
               ))}
             </div>
 
-            <div className="flex items-center gap-4">
-              <button
-                onPointerDown={() => onChaserThrottle(-1)}
-                onPointerUp={() => onChaserThrottle(0)}
-                onPointerLeave={() => onChaserThrottle(0)}
-                onPointerCancel={() => onChaserThrottle(0)}
-                className="flex h-11 w-11 select-none items-center justify-center rounded-full border border-white/20 bg-slate-950/75 text-slate-200 backdrop-blur-md active:scale-90 active:bg-sky-400 active:text-slate-950"
-                title="Walk Backward (S)"
-              >
-                <ArrowDown className="h-5 w-5" />
-              </button>
-
-              <button
-                onClick={onSnapPhoto}
-                className="flex h-16 w-16 items-center justify-center rounded-full border-4 border-white bg-rose-500 text-white shadow-[0_0_28px_rgba(244,63,94,0.65)] transition hover:scale-105 active:scale-90"
-                title="Snap First-Person Storm Photo"
-              >
-                <Camera className="h-7 w-7" />
-              </button>
-
-              <button
-                onPointerDown={() => onChaserThrottle(1)}
-                onPointerUp={() => onChaserThrottle(0)}
-                onPointerLeave={() => onChaserThrottle(0)}
-                onPointerCancel={() => onChaserThrottle(0)}
-                className="flex h-11 w-11 select-none items-center justify-center rounded-full border border-white/20 bg-slate-950/75 text-slate-200 backdrop-blur-md active:scale-90 active:bg-sky-400 active:text-slate-950"
-                title="Walk Forward (W)"
-              >
-                <ArrowUp className="h-5 w-5" />
-              </button>
-            </div>
-
-            <span className="rounded-full bg-slate-950/70 px-3 py-0.5 text-[10px] font-bold text-slate-300 backdrop-blur">
-              {gyroEnabled
-                ? 'Tilt phone to aim • Use arrows/WASD to walk • Tap shutter'
-                : 'Drag to look • Use arrows/WASD to walk • Tap shutter'}
-            </span>
+            <button
+              onClick={onSnapPhoto}
+              className="flex h-16 w-16 items-center justify-center rounded-full border-4 border-white bg-rose-500 text-white shadow-[0_0_28px_rgba(244,63,94,0.65)] transition hover:scale-105 active:scale-90"
+              title="Snap First-Person Storm Photo"
+            >
+              <Camera className="h-7 w-7" />
+            </button>
           </div>
         </div>
       )}
@@ -418,9 +366,9 @@ export const ControlDrawer: React.FC<Props> = ({
           photoCount={photoCount}
           missionCount={missionCount}
           onToggleMute={onToggleMute}
+          onOpenMenu={onOpenMenu}
           onOpenScrapbook={onOpenScrapbook}
           onOpenMissions={onOpenMissions}
-          onOpenStormSelector={onOpenStormSelector}
           onRecenterCamera={onRecenterCamera}
           onCycleMapStyle={handleCycleMapStyle}
           onCycleOverlay={handleCycleOverlay}
@@ -549,56 +497,40 @@ export const ControlDrawer: React.FC<Props> = ({
               )
             )}
 
-            {/* Compact Driving Controller */}
-            <div className="pointer-events-auto grid w-full max-w-2xl grid-cols-12 items-center gap-2 rounded-3xl border border-white/15 bg-slate-950/88 p-2.5 shadow-2xl backdrop-blur-2xl">
-              {/* LEFT: Steering */}
-              <div className="col-span-4 grid grid-cols-2 gap-1.5">
-                <button
-                  onPointerDown={() => onChaserSteering(1)}
-                  onPointerUp={() => onChaserSteering(0)}
-                  onPointerLeave={() => onChaserSteering(0)}
-                  onPointerCancel={() => onChaserSteering(0)}
-                  className="flex h-14 select-none items-center justify-center rounded-2xl border border-white/15 bg-slate-800 text-white active:scale-95 active:bg-sky-400 active:text-slate-950"
-                  aria-label="Steer Left"
-                >
-                  <ArrowLeft className="h-6 w-6" />
-                </button>
-                <button
-                  onPointerDown={() => onChaserSteering(-1)}
-                  onPointerUp={() => onChaserSteering(0)}
-                  onPointerLeave={() => onChaserSteering(0)}
-                  onPointerCancel={() => onChaserSteering(0)}
-                  className="flex h-14 select-none items-center justify-center rounded-2xl border border-white/15 bg-slate-800 text-white active:scale-95 active:bg-sky-400 active:text-slate-950"
-                  aria-label="Steer Right"
-                >
-                  <ArrowRight className="h-6 w-6" />
-                </button>
-              </div>
+            {/* Compact Dual-Thumbstick Driving Controller */}
+            <div className="pointer-events-auto flex w-full max-w-xl items-center justify-between gap-2 rounded-3xl border border-white/15 bg-slate-950/88 px-4 py-2.5 shadow-2xl backdrop-blur-2xl">
+              {/* LEFT THUMBSTICK: Proportional Steering */}
+              <VirtualThumbstick
+                axis="x"
+                label="Steer"
+                accentColor="sky"
+                onChange={(x) => onChaserSteering(-x)}
+              />
 
               {/* CENTER: Speedometer + Probe/Snap Pills */}
-              <div className="col-span-4 flex flex-col items-center justify-center gap-1">
+              <div className="flex flex-col items-center justify-center gap-1.5">
                 <div className="flex items-baseline gap-1">
                   <span className="rounded bg-slate-800 px-1.5 py-0.5 font-mono text-[10px] font-black text-sky-300">
                     {telemetry.chaser.gearLabel}
                   </span>
-                  <span className="text-xl font-black text-white sm:text-2xl">
+                  <span className="text-2xl font-black text-white">
                     {telemetry.chaser.vehicleSpeedMph}
                   </span>
                   <span className="text-[10px] font-black text-amber-400">
                     MPH
                   </span>
                 </div>
-                <div className="flex items-center gap-1">
+                <div className="flex items-center gap-1.5">
                   <button
                     onClick={onDeployProbe}
-                    className="rounded-lg bg-orange-500/20 px-2 py-0.5 text-[10px] font-black text-orange-300 ring-1 ring-orange-400/40 active:scale-95"
+                    className="rounded-lg bg-orange-500/20 px-2.5 py-1 text-[10px] font-black text-orange-300 ring-1 ring-orange-400/40 active:scale-95"
                     title="Drop Weather Probe"
                   >
                     📡 Probe
                   </button>
                   <button
                     onClick={onSnapPhoto}
-                    className="rounded-lg bg-fuchsia-500/20 px-2 py-0.5 text-[10px] font-black text-fuchsia-200 ring-1 ring-fuchsia-400/40 active:scale-95"
+                    className="rounded-lg bg-fuchsia-500/20 px-2.5 py-1 text-[10px] font-black text-fuchsia-200 ring-1 ring-fuchsia-400/40 active:scale-95"
                     title="Snap Photo"
                   >
                     📸
@@ -606,7 +538,7 @@ export const ControlDrawer: React.FC<Props> = ({
                   {!telemetry.chaser.onRoad && (
                     <button
                       onClick={onChaserSnapToRoad}
-                      className="rounded-lg bg-sky-400 px-2 py-0.5 text-[10px] font-black text-slate-950 active:scale-95"
+                      className="rounded-lg bg-sky-400 px-2.5 py-1 text-[10px] font-black text-slate-950 active:scale-95"
                     >
                       Road
                     </button>
@@ -614,29 +546,13 @@ export const ControlDrawer: React.FC<Props> = ({
                 </div>
               </div>
 
-              {/* RIGHT: Brake / Gas */}
-              <div className="col-span-4 grid grid-cols-2 gap-1.5">
-                <button
-                  onPointerDown={() => onChaserThrottle(-1)}
-                  onPointerUp={() => onChaserThrottle(0)}
-                  onPointerLeave={() => onChaserThrottle(0)}
-                  onPointerCancel={() => onChaserThrottle(0)}
-                  className="flex h-14 select-none items-center justify-center rounded-2xl border border-white/15 bg-slate-800 text-rose-300 active:scale-95 active:bg-rose-500 active:text-white"
-                  aria-label="Brake or Reverse"
-                >
-                  <ArrowDown className="h-6 w-6" />
-                </button>
-                <button
-                  onPointerDown={() => onChaserThrottle(1)}
-                  onPointerUp={() => onChaserThrottle(0)}
-                  onPointerLeave={() => onChaserThrottle(0)}
-                  onPointerCancel={() => onChaserThrottle(0)}
-                  className="flex h-14 select-none items-center justify-center rounded-2xl border border-emerald-400/50 bg-emerald-400 text-slate-950 active:scale-95 active:bg-emerald-300"
-                  aria-label="Gas Pedal"
-                >
-                  <ArrowUp className="h-6 w-6" />
-                </button>
-              </div>
+              {/* RIGHT THUMBSTICK: Proportional Gas / Brake */}
+              <VirtualThumbstick
+                axis="y"
+                label="Gas / Brake"
+                accentColor="emerald"
+                onChange={(_x, y) => onChaserThrottle(y)}
+              />
             </div>
           </div>
         </>
@@ -1085,7 +1001,7 @@ export const ControlDrawer: React.FC<Props> = ({
             <div className="grid grid-cols-5 gap-1.5 border-t border-white/10 pt-2">
               <DockButton
                 icon={Car}
-                label="Drive Truck"
+                label="Storm Chaser"
                 active={isChaserMode}
                 highlight
                 onClick={() => {

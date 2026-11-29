@@ -14,10 +14,10 @@ import React from 'react';
 import {
   Award,
   Camera,
-  ChevronDown,
   Crosshair,
   Globe,
   MapPin,
+  Menu,
   RotateCcw,
   Volume2,
   VolumeX,
@@ -42,9 +42,9 @@ export interface TopTelemetryHudProps {
   photoCount: number;
   missionCount: number;
   onToggleMute: () => void;
+  onOpenMenu: () => void;
   onOpenScrapbook: () => void;
   onOpenMissions: () => void;
-  onOpenStormSelector: () => void;
   onRecenterCamera: () => void;
   onCycleMapStyle: () => void;
   onCycleOverlay: () => void;
@@ -62,9 +62,9 @@ export const TopTelemetryHud: React.FC<TopTelemetryHudProps> = ({
   photoCount,
   missionCount,
   onToggleMute,
+  onOpenMenu,
   onOpenScrapbook,
   onOpenMissions,
-  onOpenStormSelector,
   onRecenterCamera,
   onCycleMapStyle,
   onResetTown,
@@ -82,37 +82,42 @@ export const TopTelemetryHud: React.FC<TopTelemetryHudProps> = ({
 
   return (
     <>
-      {/* TOP MAPPING HEADER: Storm Selector Pill + Compact Photos/Badges */}
+      {/* TOP MAPPING HEADER: Hamburger Menu + Storm Selector Pill + Compact Photos/Badges */}
       <header className="pointer-events-none fixed inset-x-0 top-0 z-20 flex items-start justify-between gap-2 p-2.5 sm:p-4">
-        <button
-          onClick={onOpenStormSelector}
-          className="pointer-events-auto flex max-w-[68vw] items-center gap-2 rounded-2xl border border-white/15 bg-slate-900/88 px-2.5 py-1.5 text-left shadow-xl backdrop-blur-xl transition hover:border-sky-400/60 active:scale-95 sm:max-w-md sm:px-3 sm:py-2"
-        >
-          <div
-            className={`flex h-9 w-9 shrink-0 flex-col items-center justify-center rounded-xl bg-gradient-to-br ${efMeta.color} text-slate-950 shadow`}
+        <div className="pointer-events-auto flex items-center gap-1.5">
+          <button
+            onClick={onOpenMenu}
+            title="Open Navigation Menu"
+            className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl border border-white/15 bg-slate-900/88 text-white shadow-xl backdrop-blur-xl transition hover:border-sky-400/60 active:scale-95"
+            aria-label="Open Menu"
           >
-            <span className="text-[11px] font-black leading-none">EF{efScale}</span>
-            <span className="mt-0.5 text-[9px] font-extrabold leading-none">
-              {telemetry.currentWindMph}
-            </span>
-          </div>
+            <Menu className="h-5 w-5" />
+          </button>
 
-          <div className="min-w-0 flex-1">
-            <div className="flex items-center gap-1">
-              <span className="truncate text-xs font-black text-white sm:text-sm">
+          <div className="flex max-w-[56vw] items-center gap-2 rounded-2xl border border-white/15 bg-slate-900/88 px-2.5 py-1.5 text-left shadow-xl backdrop-blur-xl sm:max-w-md sm:px-3 sm:py-2">
+            <div
+              className={`flex h-9 w-9 shrink-0 flex-col items-center justify-center rounded-xl bg-gradient-to-br ${efMeta.color} text-slate-950 shadow`}
+            >
+              <span className="text-[11px] font-black leading-none">EF{efScale}</span>
+              <span className="mt-0.5 text-[9px] font-extrabold leading-none">
+                {telemetry.currentWindMph}
+              </span>
+            </div>
+
+            <div className="min-w-0 flex-1">
+              <div className="truncate text-xs font-black text-white sm:text-sm">
                 {isSandbox ? 'Free Steer Sandbox' : selectedTornado.name}
-              </span>
-              <ChevronDown className="h-3.5 w-3.5 shrink-0 text-sky-400" />
-            </div>
+              </div>
 
-            <div className="mt-0.5 flex items-center gap-1 text-[10px] font-semibold text-slate-300">
-              <MapPin className="h-3 w-3 shrink-0 text-amber-400" />
-              <span className="truncate text-amber-300">
-                {telemetry.nearestLandmark}
-              </span>
+              <div className="mt-0.5 flex items-center gap-1 text-[10px] font-semibold text-slate-300">
+                <MapPin className="h-3 w-3 shrink-0 text-amber-400" />
+                <span className="truncate text-amber-300">
+                  {telemetry.nearestLandmark}
+                </span>
+              </div>
             </div>
           </div>
-        </button>
+        </div>
 
         {/* Compact Top-Right Journal Pills (Photos & Missions) */}
         <div className="pointer-events-auto flex items-center gap-1.5">
@@ -131,7 +136,7 @@ export const TopTelemetryHud: React.FC<TopTelemetryHudProps> = ({
             className="flex h-10 items-center gap-1 rounded-2xl border border-white/15 bg-slate-900/88 px-2.5 text-xs font-black text-amber-300 shadow-xl backdrop-blur-xl active:scale-95"
           >
             <Award className="h-4 w-4" />
-            <span>{missionCount}/6</span>
+            <span>{missionCount}/12</span>
           </button>
         </div>
       </header>

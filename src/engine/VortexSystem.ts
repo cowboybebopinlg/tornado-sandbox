@@ -21,6 +21,7 @@ export class VortexSystem {
   private funnelMat: THREE.ShaderMaterial;
   private outerSheathMesh: THREE.Mesh;
   private outerSheathMat: THREE.ShaderMaterial;
+  private baseCollarMesh: THREE.Mesh;
   private subVortexMesh: THREE.InstancedMesh;
   private wallCloudGroup: THREE.Group;
   private shelfCloudMesh: THREE.Mesh;
@@ -180,13 +181,27 @@ export class VortexSystem {
     this.outerSheathMesh = new THREE.Mesh(geo, this.outerSheathMat);
     scene.add(this.outerSheathMesh);
 
-    // 1c. Orbiting Multi-Vortex Suction Sub-Vortices
-    const subGeo = new THREE.CylinderGeometry(1.15, 0.22, 16, 16, 1, true);
-    subGeo.translate(0, 8.0, 0);
-    const subMat = new THREE.MeshStandardMaterial({
-      color: '#cbd5e1',
+    // 1b2. Dense Ground-Contact Debris & Condensation Collar (anchors funnel to the terrain)
+    const collarGeo = new THREE.CylinderGeometry(3.2, 5.4, 4.2, 32, 1, true);
+    collarGeo.translate(0, 2.1, 0);
+    const collarMat = new THREE.MeshStandardMaterial({
+      color: '#475569',
+      roughness: 0.96,
       transparent: true,
-      opacity: 0.44,
+      opacity: 0.62,
+      side: THREE.DoubleSide,
+      depthWrite: false,
+    });
+    this.baseCollarMesh = new THREE.Mesh(collarGeo, collarMat);
+    scene.add(this.baseCollarMesh);
+
+    // 1c. Orbiting Multi-Vortex Suction Sub-Vortices (tapered & anchored from ground collar up into wall cloud)
+    const subGeo = new THREE.CylinderGeometry(1.75, 0.24, 24.5, 18, 1, true);
+    subGeo.translate(0, 12.25, 0);
+    const subMat = new THREE.MeshStandardMaterial({
+      color: '#94a3b8',
+      transparent: true,
+      opacity: 0.56,
       roughness: 0.92,
       side: THREE.DoubleSide,
       depthWrite: false,
@@ -312,7 +327,13 @@ export class VortexSystem {
     this.outerSheathMesh.position.copy(tornadoPos);
     this.outerSheathMesh.scale.set(visualWidthScale, heightScale, visualWidthScale);
 
-    // Update Orbiting Sub-Vortices for Multi-Vortex / EF4+ Giants
+    // Ground-contact collar anchors the tornado base firmly to the earth
+    this.baseCollarMesh.position.copy(tornadoPos);
+    this.baseCollarMesh.rotation.y = -effectiveTime * 2.2;
+    const collarWidth = visualWidthScale * (0.78 + clampedWedge * 0.45);
+    this.baseCollarMesh.scale.set(collarWidth, heightScale * 0.9, collarWidth);
+
+    // Update Orbiting Sub-Vortices (anchored inside the base collar and leaning up into the wall cloud)
     const showSubVortices =
       isMultiVortex || (weather.efScale >= 4 && widthScale >= 1.25);
     const activeSubCount = showSubVortices ? (weather.efScale >= 5 ? 4 : 3) : 0;
@@ -324,24 +345,25 @@ export class VortexSystem {
         continue;
       }
       const orbitAngle =
-        effectiveTime * (3.6 + (i % 2) * 0.9) +
+        effectiveTime * (3.4 + (i % 2) * 0.8) +
         (i * Math.PI * 2) / activeSubCount;
       const orbitRadius =
-        damageRadius * (0.62 + 0.16 * Math.sin(effectiveTime * 2.1 + i));
+        damageRadius * (0.48 + 0.1 * Math.sin(effectiveTime * 2.1 + i));
       this.dummy.position.set(
         tornadoPos.x + Math.cos(orbitAngle) * orbitRadius,
         tornadoPos.y,
         tornadoPos.z + Math.sin(orbitAngle) * orbitRadius
       );
+      // Lean inward slightly toward the upper mesocyclone so sub-vortices stay anchored to the wall cloud
       this.dummy.rotation.set(
-        Math.sin(orbitAngle) * 0.14,
+        -Math.sin(orbitAngle) * 0.1,
         orbitAngle * 2.0,
-        Math.cos(orbitAngle) * 0.14
+        Math.cos(orbitAngle) * 0.1
       );
       this.dummy.scale.set(
-        visualWidthScale * 0.52,
-        heightScale * 0.95,
-        visualWidthScale * 0.52
+        visualWidthScale * 0.56,
+        heightScale * 1.02,
+        visualWidthScale * 0.56
       );
       this.dummy.updateMatrix();
       this.subVortexMesh.setMatrixAt(i, this.dummy.matrix);

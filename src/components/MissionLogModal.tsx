@@ -49,6 +49,42 @@ const MISSION_BADGES: MissionBadgeDef[] = [
     title: 'NWS Field Surveyor',
     description: 'Tap damaged rubble or toppled trees in 3D to inspect an EF Damage Report.',
   },
+  {
+    id: 'ef5-survivor',
+    icon: '⚡',
+    title: 'EF5 Close Call',
+    description: 'Drive the Storm Chaser pickup within 0.35 miles of an EF5 monster.',
+  },
+  {
+    id: 'paparazzi-pro',
+    icon: '🎞️',
+    title: 'Storm Paparazzi',
+    description: 'Collect 5 or more stamped storm snapshots in your Photo Scrapbook.',
+  },
+  {
+    id: 'night-chaser',
+    icon: '🌙',
+    title: 'Nocturnal Chaser',
+    description: 'Chase or observe a tornado at night with power flashes & lightning.',
+  },
+  {
+    id: 'radar-meteorologist',
+    icon: '🟢',
+    title: 'Doppler Analyst',
+    description: 'Activate the NOAA NEXRAD or Doppler Velocity rotation overlay.',
+  },
+  {
+    id: 'offroad-wrangler',
+    icon: '🌾',
+    title: 'Off-Road Wrangler',
+    description: 'Take the Storm Chaser truck off-road across plains at 30+ MPH.',
+  },
+  {
+    id: 'storm-historian',
+    icon: '📚',
+    title: 'Storm Historian',
+    description: 'Inspect a historical timeline moment map & funnel scale.',
+  },
 ];
 
 export interface MissionLogModalProps {

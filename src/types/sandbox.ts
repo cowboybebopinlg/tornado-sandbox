@@ -156,6 +156,12 @@ export interface HistoricalTimelineEvent {
 export interface StormHistoricalDossier {
   /** Shelf category tag for Netflix-style browsing. */
   categoryBadge: string;
+  /** Open-source / Public Domain historical photograph URL for the Storm Overview hero banner. */
+  heroImageUrl?: string;
+  /** Photo credit & license attribution (e.g., `'NOAA / NWS (Public Domain)'`). */
+  heroImageCredit?: string;
+  /** Meteorological & historical data source attribution. */
+  dataAttribution?: string;
   /** Atmospheric setup that spawned the storm (CAPE, jet stream, dryline, etc.). */
   meteorologicalSetup: string;
   /** How this storm changed science, warning systems, or building codes. */
@@ -311,4 +317,6 @@ export interface LiveTelemetry {
   powerFlashActive: boolean;
   /** Stereo pan position of the tornado relative to the camera [-1 left, +1 right]. */
   stormStereoPan: number;
+  /** Category of the most recently damaged object for material-accurate audio. */
+  lastDamagedCategory: PropCategory | null;
 }

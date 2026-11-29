@@ -54,6 +54,8 @@ export interface PropDamageCounts {
   towersHit: number;
   /** World-space position of a newly lifted structure (house/barn/tower) to trigger a transformer power flash. */
   powerFlashPos: THREE.Vector3 | null;
+  /** Category of a newly damaged prop this frame for object-accurate destruction audio. */
+  newlyDamagedCategory: PropCategory | null;
 }
 
 interface VariantPool {
@@ -410,6 +412,7 @@ export class PropPhysicsSystem {
     let treesHit = 0;
     let towersHit = 0;
     let powerFlashPos: THREE.Vector3 | null = null;
+    let newlyDamagedCategory: PropCategory | null = null;
 
     for (let i = 0; i < TOTAL_PROP_POOL; i++) {
       const p = this.props[i];
@@ -428,6 +431,9 @@ export class PropPhysicsSystem {
 
       if (!p.isDamaged && dist < damageRadius * dragFactor && efScale >= p.minEfToLift) {
         p.isDamaged = true;
+        if (!newlyDamagedCategory) {
+          newlyDamagedCategory = p.category;
+        }
         if (!powerFlashPos && (p.category === 'house' || p.category === 'barn' || p.category === 'tower')) {
           powerFlashPos = p.basePos.clone();
         }
@@ -519,6 +525,7 @@ export class PropPhysicsSystem {
       treesHit,
       towersHit,
       powerFlashPos,
+      newlyDamagedCategory,
     };
   }
 

@@ -1182,3 +1182,81 @@ export const EF_SCALE_GUIDE: EfScaleMetadata[] = [
     kidEffect: 'Unstoppable 300 mph monster! Rips up asphalt & water towers!',
   },
 ];
+
+export interface StormMediaAttribution {
+  heroImageUrl: string;
+  heroImageCredit: string;
+  dataAttribution: string;
+}
+
+const DEFAULT_STORM_MEDIA: StormMediaAttribution = {
+  heroImageUrl:
+    'https://upload.wikimedia.org/wikipedia/commons/thumb/4/4b/Supercell_Produces_Destructive_Tornado_in_North_Texas_%28CIRA_2024-05-26%29.png/960px-Supercell_Produces_Destructive_Tornado_in_North_Texas_%28CIRA_2024-05-26%29.png',
+  heroImageCredit: 'NOAA / CIRA Satellite Archive (Public Domain)',
+  dataAttribution:
+    'NOAA National Weather Service (NWS) Storm Events Database & Storm Prediction Center (SPC)',
+};
+
+const STORM_HERO_MEDIA: Record<string, Partial<StormMediaAttribution>> = {
+  'moore-1999': {
+    heroImageUrl:
+      'https://upload.wikimedia.org/wikipedia/commons/thumb/f/f9/1999_Bridge_Creek-Moore_tornado_scar.jpg/960px-1999_Bridge_Creek-Moore_tornado_scar.jpg',
+    heroImageCredit: 'NASA Earth Observatory / NOAA (Public Domain)',
+  },
+  'el-reno-2013': {
+    heroImageUrl:
+      'https://upload.wikimedia.org/wikipedia/commons/1/12/El_Reno%2C_OK_EF3_Tornado_2013-05-31.jpg',
+    heroImageCredit: 'Wikimedia Commons (CC BY-SA 3.0)',
+  },
+  'joplin-2011': {
+    heroImageUrl:
+      'https://upload.wikimedia.org/wikipedia/commons/thumb/3/35/2011_Joplin_Tornado_Timeline_-_trimmed.jpg/960px-2011_Joplin_Tornado_Timeline_-_trimmed.jpg',
+    heroImageCredit: 'NOAA / NWS Springfield, MO (Public Domain)',
+  },
+  'tuscaloosa-2011': {
+    heroImageUrl:
+      'https://upload.wikimedia.org/wikipedia/commons/thumb/5/56/2011_Tuscaloosa_EF4_Tornado_Footage.jpg/960px-2011_Tuscaloosa_EF4_Tornado_Footage.jpg',
+    heroImageCredit: 'Wikimedia Commons (CC0 Public Domain)',
+  },
+  'greensburg-2007': {
+    heroImageUrl:
+      'https://upload.wikimedia.org/wikipedia/commons/thumb/e/e0/Greensburg_kansas_tornado.jpg/960px-Greensburg_kansas_tornado.jpg',
+    heroImageCredit: 'NOAA / NWS Dodge City, KS (Public Domain)',
+  },
+  'moore-2013': {
+    heroImageUrl:
+      'https://upload.wikimedia.org/wikipedia/commons/thumb/9/93/May_20%2C_2013_Moore%2C_Oklahoma_tornado.JPG/960px-May_20%2C_2013_Moore%2C_Oklahoma_tornado.JPG',
+    heroImageCredit: 'Wikimedia Commons (CC BY-SA 3.0)',
+  },
+  'jarrell-1997': {
+    heroImageUrl:
+      'https://upload.wikimedia.org/wikipedia/commons/thumb/8/89/Jarrell_tornado_1997.jpg/960px-Jarrell_tornado_1997.jpg',
+    heroImageCredit: 'Wikimedia Commons (CC BY-SA 4.0)',
+  },
+  'andover-1991': {
+    heroImageUrl:
+      'https://upload.wikimedia.org/wikipedia/commons/thumb/4/4c/1991_Andover_tornado.jpeg/960px-1991_Andover_tornado.jpeg',
+    heroImageCredit: 'NOAA / NWS Wichita, KS (Public Domain)',
+  },
+  'xenia-1974': {
+    heroImageUrl:
+      'https://upload.wikimedia.org/wikipedia/commons/thumb/7/7e/A_tornado_funnel_is_shown_moving_through_Xenia.jpg/960px-A_tornado_funnel_is_shown_moving_through_Xenia.jpg',
+    heroImageCredit: 'NOAA Photo Library (Public Domain)',
+  },
+};
+
+export function getStormMedia(storm: HistoricalTornado): StormMediaAttribution {
+  const custom = STORM_HERO_MEDIA[storm.id];
+  return {
+    heroImageUrl:
+      storm.dossier.heroImageUrl ??
+      custom?.heroImageUrl ??
+      DEFAULT_STORM_MEDIA.heroImageUrl,
+    heroImageCredit:
+      storm.dossier.heroImageCredit ??
+      custom?.heroImageCredit ??
+      DEFAULT_STORM_MEDIA.heroImageCredit,
+    dataAttribution:
+      storm.dossier.dataAttribution ?? DEFAULT_STORM_MEDIA.dataAttribution,
+  };
+}

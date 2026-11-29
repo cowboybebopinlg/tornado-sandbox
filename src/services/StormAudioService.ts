@@ -9,7 +9,7 @@
  * - Sharp rolling multi-crack thunderclaps, electrical power-flash arcs, and DSLR shutter click
  */
 
-import type { LiveTelemetry } from '../types/sandbox';
+import type { LiveTelemetry, PropCategory } from '../types/sandbox';
 
 export class StormAudioService {
   private ctx: AudioContext | null = null;
@@ -34,7 +34,6 @@ export class StormAudioService {
   private sirenGain: GainNode | null = null;
 
   private noiseBuffer: AudioBuffer | null = null;
-  private impactBuffer: AudioBuffer | null = null;
   private lastDestroyedCount = 0;
   private lastImpactTime = 0;
   private lastHailTime = 0;
@@ -90,15 +89,10 @@ export class StormAudioService {
       }
     };
 
-    const [engineBuf, skidBuf, impactBuf] = await Promise.all([
+    const [engineBuf, skidBuf] = await Promise.all([
       fetchDecode('audio/engine.ogg'),
       fetchDecode('audio/skid.ogg'),
-      fetchDecode('audio/impact.ogg'),
     ]);
-
-    if (impactBuf) {
-      this.impactBuffer = impactBuf;
-    }
 
     if (engineBuf && this.engineGain) {
       const src = ctx.createBufferSource();
@@ -254,12 +248,12 @@ export class StormAudioService {
       );
     }
 
-    // Trigger debris impact crash when structures are newly lifted
+    // Trigger object-specific destruction audio when structures or trees are newly damaged
     if (
       telemetry.destroyedCount > this.lastDestroyedCount &&
-      now - this.lastImpactTime > 0.35
+      now - this.lastImpactTime > 0.32
     ) {
-      this.triggerDebrisImpact();
+      this.triggerDebrisImpact(telemetry.lastDamagedCategory ?? 'house');
       this.lastImpactTime = now;
     }
     this.lastDestroyedCount = telemetry.destroyedCount;
@@ -339,16 +333,98 @@ export class StormAudioService {
     }
   }
 
-  public triggerDebrisImpact(): void {
-    if (!this.ctx || !this.masterGain || !this.impactBuffer || this.muted) return;
-    const src = this.ctx.createBufferSource();
-    src.buffer = this.impactBuffer;
-    src.playbackRate.value = 0.75 + Math.random() * 0.45;
-    const gain = this.ctx.createGain();
-    gain.gain.value = 0.24;
-    src.connect(gain);
-    gain.connect(this.masterGain);
-    src.start();
+  /**
+   * Plays material-appropriate destruction audio:
+   * - `house` / `barn`: multi-crack wood splintering + low structural thud
+   * - `tower`: metallic water-tower clang & resonant groan
+   * - `tree`: sharp timber snap + high-frequency foliage rustle
+   */
+  public triggerDebrisImpact(category: PropCategory = 'house'): void {
+    if (!this.ctx || !this.masterGain || !this.noiseBuffer || this.muted) return;
+    const now = this.ctx.currentTime;
+
+    if (category === 'tower') {
+      // Metallic clang & groan
+      [210, 355, 580].forEach((freq, idx) => {
+        if (!this.ctx || !this.masterGain) return;
+        const osc = this.ctx.createOscillator();
+        osc.type = idx === 0 ? 'sawtooth' : 'triangle';
+        osc.frequency.setValueAtTime(freq, now);
+        osc.frequency.exponentialRampToValueAtTime(freq * 0.72, now + 0.45);
+        const g = this.ctx.createGain();
+        g.gain.setValueAtTime(0.09 / (idx + 1), now);
+        g.gain.exponentialRampToValueAtTime(0.001, now + 0.48);
+        osc.connect(g);
+        g.connect(this.masterGain);
+        osc.start(now);
+        osc.stop(now + 0.5);
+      });
+      return;
+    }
+
+    if (category === 'tree') {
+      // Sharp timber snap + foliage rustle
+      const snap = this.ctx.createBufferSource();
+      snap.buffer = this.noiseBuffer;
+      const snapFilter = this.ctx.createBiquadFilter();
+      snapFilter.type = 'bandpass';
+      snapFilter.frequency.value = 520;
+      snapFilter.Q.value = 2.0;
+      const snapGain = this.ctx.createGain();
+      snapGain.gain.setValueAtTime(0.26, now);
+      snapGain.gain.exponentialRampToValueAtTime(0.001, now + 0.14);
+      snap.connect(snapFilter);
+      snapFilter.connect(snapGain);
+      snapGain.connect(this.masterGain);
+      snap.start(now);
+      snap.stop(now + 0.16);
+
+      const rustle = this.ctx.createBufferSource();
+      rustle.buffer = this.noiseBuffer;
+      const rustleFilter = this.ctx.createBiquadFilter();
+      rustleFilter.type = 'highpass';
+      rustleFilter.frequency.value = 2100;
+      const rustleGain = this.ctx.createGain();
+      rustleGain.gain.setValueAtTime(0.11, now + 0.03);
+      rustleGain.gain.exponentialRampToValueAtTime(0.001, now + 0.35);
+      rustle.connect(rustleFilter);
+      rustleFilter.connect(rustleGain);
+      rustleGain.connect(this.masterGain);
+      rustle.start(now + 0.03);
+      rustle.stop(now + 0.37);
+      return;
+    }
+
+    // House / Barn: rapid multi-crack wood splintering + structural thud
+    [0, 0.055, 0.12].forEach((offset, idx) => {
+      if (!this.ctx || !this.masterGain || !this.noiseBuffer) return;
+      const crack = this.ctx.createBufferSource();
+      crack.buffer = this.noiseBuffer;
+      const filter = this.ctx.createBiquadFilter();
+      filter.type = 'bandpass';
+      filter.frequency.value = 820 + idx * 340;
+      filter.Q.value = 1.6;
+      const g = this.ctx.createGain();
+      g.gain.setValueAtTime(0.24 - idx * 0.04, now + offset);
+      g.gain.exponentialRampToValueAtTime(0.001, now + offset + 0.11);
+      crack.connect(filter);
+      filter.connect(g);
+      g.connect(this.masterGain);
+      crack.start(now + offset);
+      crack.stop(now + offset + 0.13);
+    });
+
+    const thud = this.ctx.createOscillator();
+    thud.type = 'triangle';
+    thud.frequency.setValueAtTime(115, now);
+    thud.frequency.exponentialRampToValueAtTime(42, now + 0.22);
+    const thudG = this.ctx.createGain();
+    thudG.gain.setValueAtTime(0.22, now);
+    thudG.gain.exponentialRampToValueAtTime(0.001, now + 0.24);
+    thud.connect(thudG);
+    thudG.connect(this.masterGain);
+    thud.start(now);
+    thud.stop(now + 0.25);
   }
 
   public triggerHailPing(): void {

@@ -89,7 +89,7 @@ export class SceneManager {
   private targetPos: THREE.Vector3 | null = null;
   private activeTornado: HistoricalTornado = HISTORICAL_TORNADOES[0];
   private replayProgress = 0;
-  private isPlaying = true;
+  private isPlaying = false;
   private sandboxMode = false;
 
   private weather: WeatherSettings;
@@ -1154,7 +1154,11 @@ export class SceneManager {
       this.sampleHeight
     );
 
+    const simActive =
+      this.isPlaying || this.sandboxMode || this.chaserSystem.isActive();
+
     if (
+      simActive &&
       this.weather.lightningFreq > 0.05 &&
       Math.random() < this.weather.lightningFreq * dt * 2.6
     ) {
@@ -1249,6 +1253,7 @@ export class SceneManager {
         probe: probeResult.telemetry,
         powerFlashActive: this.powerFlashLight.intensity > 3,
         stormStereoPan,
+        lastDamagedCategory: damageCounts.newlyDamagedCategory,
       });
     }
   }

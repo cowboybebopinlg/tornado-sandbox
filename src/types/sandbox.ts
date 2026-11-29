@@ -259,6 +259,8 @@ export interface StormChaserTelemetry {
   altitudeFeetAGL: number;
   /** True when device gyroscope orientation is actively driving first-person camera look. */
   gyroEnabled: boolean;
+  /** Relative bearing from truck heading to tornado in degrees (-180..180, 0 = straight ahead). */
+  bearingToTornadoDeg?: number;
 }
 
 /**

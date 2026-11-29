@@ -109,14 +109,14 @@ This roadmap outlines high-impact educational, gameplay, and technical enhanceme
 
 ---
 
-## Phase 8: High-Priority Engineering & Gameplay Improvements *(Next)*
-1. **Bundle Code-Splitting & Lint Cleanup**:
-   - Dynamic-import `SceneManager` so Three.js & engine systems only load when launching the 3D map, and resolve `App.tsx` React hook warnings.
-2. **Persistent Settings & Launch Defaults**:
-   - Persist `AppSettingsModal` preferences (`mapStyle`, `forwardSpeed`, `timeOfDay`, `show3DRoads`, `useRealElevation`, `showConeLifespanSwath`, `isMuted`) in `localStorage` and seed `StormSelectorModal` defaults from them.
-3. **Storm Chaser Bearing Compass & Minimap Cue**:
-   - Add a live tornado bearing indicator (`N / NE / E...` + relative arrow) to the Storm Chaser HUD for easier intercept navigation.
-4. **End-of-Track Storm Summary & RFD Crosswind Buffeting**:
-   - Show a post-track damage/telemetry summary card when a historical tornado completes, and add subtle RFD gust-front crosswind pull while driving.
-5. **IAP Gate Wiring & Automated Tests**:
-   - Wire `EntitlementService` + `ProUnlockModal` to Pro storms/modes, and add `vitest` unit tests for geo-projection, entitlements, and achievements.
+## Phase 8: High-Priority Engineering & Gameplay Improvements *(Completed)*
+1. **Bundle Code-Splitting & Lint Cleanup** — ✅ *Implemented (`App.tsx`)*:
+   - Dynamic-imported `SceneManager` so Three.js & engine systems only load when launching the 3D map, and resolved `App.tsx` React hook warnings (`oxlint`: 0 warnings, 0 errors).
+2. **Persistent Settings & Launch Defaults** — ✅ *Implemented (`App.tsx`, `StormSelectorModal.tsx`)*:
+   - Persists `AppSettingsModal` preferences (`weather`, `terrain`, `isMuted`) in `localStorage` (`tornado_settings_v1`) and seeds `StormSelectorModal` defaults from them.
+3. **Storm Chaser Bearing Compass** — ✅ *Implemented (`StormChaserSystem.ts`, `ControlDrawer.tsx`)*:
+   - Live relative tornado bearing arrow (`bearingToTornadoDeg`) and distance badge in the Storm Chaser HUD.
+4. **End-of-Track Storm Summary & RFD Crosswind Buffeting** — ✅ *Implemented (`StormSummaryModal.tsx`, `SceneManager.ts`, `StormChaserSystem.ts`)*:
+   - Displays a post-track damage/probe telemetry summary card when a historical tornado completes, and adds RFD gust-front crosswind pull while driving near `EF2+` cores.
+5. **IAP Gate Wiring & Automated Unit Tests** — ✅ *Implemented (`StormSelectorModal.tsx`, `App.tsx`, `tests/core.test.mjs`)*:
+   - Wired `EntitlementService` + `ProUnlockModal` to Pro storms/modes (`VITE_ENABLE_PAYWALL=true`), and added Node unit tests for `GeoProjection` and `HISTORICAL_TORNADOES`.

@@ -507,18 +507,40 @@ export const ControlDrawer: React.FC<Props> = ({
                 onChange={(x) => onChaserSteering(-x)}
               />
 
-              {/* CENTER: Speedometer + Probe/Snap Pills */}
+              {/* CENTER: Speedometer + Bearing Compass + Probe/Snap Pills */}
               <div className="flex flex-col items-center justify-center gap-1.5">
-                <div className="flex items-baseline gap-1">
-                  <span className="rounded bg-slate-800 px-1.5 py-0.5 font-mono text-[10px] font-black text-sky-300">
-                    {telemetry.chaser.gearLabel}
-                  </span>
-                  <span className="text-2xl font-black text-white">
-                    {telemetry.chaser.vehicleSpeedMph}
-                  </span>
-                  <span className="text-[10px] font-black text-amber-400">
-                    MPH
-                  </span>
+                <div className="flex items-center gap-2">
+                  <div className="flex items-baseline gap-1">
+                    <span className="rounded bg-slate-800 px-1.5 py-0.5 font-mono text-[10px] font-black text-sky-300">
+                      {telemetry.chaser.gearLabel}
+                    </span>
+                    <span className="font-mono text-2xl font-black tabular-nums text-white">
+                      {telemetry.chaser.vehicleSpeedMph}
+                    </span>
+                    <span className="text-[10px] font-black text-amber-400">
+                      MPH
+                    </span>
+                  </div>
+                  <div
+                    className={`flex items-center gap-1 rounded border px-1.5 py-0.5 font-mono text-[10px] font-bold ${
+                      telemetry.chaser.inDangerZone
+                        ? 'border-red-500/70 bg-red-500/20 text-red-200'
+                        : 'border-sky-500/40 bg-sky-500/10 text-sky-300'
+                    }`}
+                    title="Bearing & Distance to Tornado"
+                  >
+                    <span
+                      className="inline-block transition-transform duration-100"
+                      style={{
+                        transform: `rotate(${telemetry.chaser.bearingToTornadoDeg ?? 0}deg)`,
+                      }}
+                    >
+                      ▲
+                    </span>
+                    <span className="tabular-nums">
+                      {telemetry.chaser.distanceToTornadoMiles}mi
+                    </span>
+                  </div>
                 </div>
                 <div className="flex items-center gap-1.5">
                   <button

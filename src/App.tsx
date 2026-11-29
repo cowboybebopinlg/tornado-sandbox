@@ -2,11 +2,12 @@
  * @fileoverview Root React container for the Tornado Alley 3D Sandbox.
  */
 
-import { Suspense, lazy, useEffect, useRef, useState } from 'react';
+import { Suspense, lazy, useCallback, useEffect, useRef, useState } from 'react';
 import { ControlDrawer } from './components/ControlDrawer';
 import { StormSelectorModal } from './components/StormSelectorModal';
 import { HISTORICAL_TORNADOES } from './data/historicalTornadoes';
-import { SceneManager } from './engine/SceneManager';
+import type { SceneManager } from './engine/SceneManager';
+import { EntitlementService } from './services/EntitlementService';
 import { GyroOrientationService } from './services/GyroOrientationService';
 import { PlatformAchievementsService } from './services/PlatformAchievementsService';
 import { StormAudioService } from './services/StormAudioService';
@@ -52,6 +53,16 @@ const CreditsModal = lazy(() =>
     default: m.CreditsModal,
   }))
 );
+const StormSummaryModal = lazy(() =>
+  import('./components/StormSummaryModal').then((m) => ({
+    default: m.StormSummaryModal,
+  }))
+);
+const ProUnlockModal = lazy(() =>
+  import('./components/ProUnlockModal').then((m) => ({
+    default: m.ProUnlockModal,
+  }))
+);
 
 const INITIAL_WEATHER: WeatherSettings = {
   efScale: HISTORICAL_TORNADOES[0].efRating,
@@ -77,6 +88,23 @@ const INITIAL_TERRAIN: TerrainSettings = {
 const INITIAL_OVERLAY: WeatherOverlayMode = 'none';
 const SCRAPBOOK_STORAGE_KEY = 'tornado_scrapbook_v1';
 const MISSIONS_STORAGE_KEY = 'tornado_missions_v1';
+const SETTINGS_STORAGE_KEY = 'tornado_settings_v1';
+
+interface SavedSettings {
+  weather?: Partial<WeatherSettings>;
+  terrain?: Partial<TerrainSettings>;
+  isMuted?: boolean;
+}
+
+function loadSavedSettings(): SavedSettings {
+  try {
+    const raw = localStorage.getItem(SETTINGS_STORAGE_KEY);
+    if (!raw) return {};
+    return JSON.parse(raw) as SavedSettings;
+  } catch {
+    return {};
+  }
+}
 
 function loadSavedMissions(): string[] {
   try {
@@ -116,6 +144,8 @@ export function App() {
   const [isCreditsOpen, setIsCreditsOpen] = useState(false);
   const [isScrapbookOpen, setIsScrapbookOpen] = useState(false);
   const [isMissionsOpen, setIsMissionsOpen] = useState(false);
+  const [isSummaryOpen, setIsSummaryOpen] = useState(false);
+  const [isProUnlockOpen, setIsProUnlockOpen] = useState(false);
   const [unlockedMissions, setUnlockedMissions] = useState<string[]>(
     loadSavedMissions
   );
@@ -123,7 +153,7 @@ export function App() {
   const [surveyReport, setSurveyReport] = useState<DamageSurveyReport | null>(
     null
   );
-  const [isMuted, setIsMuted] = useState(false);
+  const [isMuted, setIsMuted] = useState(() => Boolean(loadSavedSettings().isMuted));
   const [gyroEnabled, setGyroEnabled] = useState(false);
   const [firstPersonZoom, setFirstPersonZoom] = useState<1 | 3 | 6>(1);
   const [photos, setPhotos] = useState<ChaserPhotoEntry[]>(loadSavedPhotos);
@@ -141,8 +171,14 @@ export function App() {
   const [overlayMode, setOverlayMode] =
     useState<WeatherOverlayMode>(INITIAL_OVERLAY);
 
-  const [weather, setWeather] = useState<WeatherSettings>(INITIAL_WEATHER);
-  const [terrain, setTerrain] = useState<TerrainSettings>(INITIAL_TERRAIN);
+  const [weather, setWeather] = useState<WeatherSettings>(() => ({
+    ...INITIAL_WEATHER,
+    ...loadSavedSettings().weather,
+  }));
+  const [terrain, setTerrain] = useState<TerrainSettings>(() => ({
+    ...INITIAL_TERRAIN,
+    ...loadSavedSettings().terrain,
+  }));
 
   const [telemetry, setTelemetry] = useState<LiveTelemetry>({
     currentWindMph: HISTORICAL_TORNADOES[0].maxWindMph,
@@ -225,14 +261,46 @@ export function App() {
     };
   }, []);
 
+  const handleEnableGyro = useCallback(async (enable: boolean) => {
+    if (!enable) {
+      gyroRef.current?.stop();
+      setGyroEnabled(false);
+      engineRef.current?.setChaserGyroEnabled(false);
+      return;
+    }
+    const ok = await gyroRef.current?.start(({ yawRad, pitchRad }) => {
+      engineRef.current?.setChaserGyroLook(yawRad, pitchRad);
+    });
+    if (ok) {
+      setGyroEnabled(true);
+      engineRef.current?.setChaserGyroEnabled(true);
+    }
+  }, []);
+
+  // Persist user settings (map style, speed, 3D layers, mute) across sessions
+  useEffect(() => {
+    try {
+      localStorage.setItem(
+        SETTINGS_STORAGE_KEY,
+        JSON.stringify({ weather, terrain, isMuted })
+      );
+    } catch {
+      // Ignore storage quota errors
+    }
+  }, [weather, terrain, isMuted]);
+
   // Mount and allocate the 3D SceneManager ONLY while the user is on the map screen.
-  // Leaving to the Turnstile/Overview completely disposes WebGL resources and suspends audio.
+  // Dynamic-importing SceneManager also splits Three.js out of the initial Turnstile bundle.
   useEffect(() => {
     if (isSelectorOpen || !mountRef.current) {
       audioRef.current?.suspend();
       gyroRef.current?.stop();
       return;
     }
+
+    let cancelled = false;
+    let mountedEngine: SceneManager | null = null;
+    const containerEl = mountRef.current;
 
     const activeConfig = pendingLaunchRef.current;
     pendingLaunchRef.current = null;
@@ -260,56 +328,89 @@ export function App() {
         }
       : terrain;
 
-    const engine = new SceneManager(
-      mountRef.current,
-      initialWeather,
-      initialTerrain,
-      (p) => setProgress(p),
-      (t) => setTelemetry(t),
-      (evt) => {
-        if (evt === 'thunder') audioRef.current?.triggerThunder(0.75);
-        else if (evt === 'power-flash') audioRef.current?.triggerPowerFlash();
-        else if (evt === 'probe-intercept') audioRef.current?.triggerProbeIntercept();
-      }
-    );
+    void import('./engine/SceneManager').then(({ SceneManager: EngineClass }) => {
+      if (cancelled || !containerEl) return;
 
-    engine.setOnSurveySelect((report) => {
-      setSurveyReport(report);
-      unlockMission('nws-surveyor');
+      const engine = new EngineClass(
+        containerEl,
+        initialWeather,
+        initialTerrain,
+        (p) => setProgress(p),
+        (t) => {
+          setTelemetry(t);
+          if (t.probe.intercepted) unlockMission('probe-intercept');
+          if (t.chaser.isAirborneInVortex) unlockMission('vortex-lift');
+          if (
+            t.chaser.active &&
+            t.chaser.distanceToTornadoMiles < 0.35 &&
+            initialWeather.efScale >= 5
+          ) {
+            unlockMission('ef5-survivor');
+          }
+          if (
+            t.chaser.active &&
+            !t.chaser.onRoad &&
+            t.chaser.vehicleSpeedMph >= 30
+          ) {
+            unlockMission('offroad-wrangler');
+          }
+          if (initialWeather.timeOfDay < 0.3 && t.chaser.active) {
+            unlockMission('night-chaser');
+          }
+        },
+        (evt) => {
+          if (evt === 'thunder') audioRef.current?.triggerThunder(0.75);
+          else if (evt === 'power-flash') audioRef.current?.triggerPowerFlash();
+          else if (evt === 'probe-intercept') audioRef.current?.triggerProbeIntercept();
+          else if (evt === 'track-complete') {
+            setIsPlaying(false);
+            setIsSummaryOpen(true);
+          }
+        }
+      );
+
+      engine.setOnSurveySelect((report) => {
+        setSurveyReport(report);
+        unlockMission('nws-surveyor');
+      });
+
+      const targetTornado = activeConfig?.tornado ?? selectedTornado;
+      const targetOverlay = activeConfig?.overlayMode ?? overlayMode;
+      engine.loadHistoricalTornado(targetTornado);
+      engine.setWeatherOverlay(targetOverlay);
+
+      if (activeConfig?.mode === 'free-steer' || (!activeConfig && isSandbox)) {
+        engine.setStormChaserMode(false);
+        engine.enableSandboxMode();
+      } else if (
+        activeConfig?.mode === 'storm-chaser' ||
+        (!activeConfig && isChaserMode)
+      ) {
+        const drivingView =
+          chaserCameraView === 'first-person' ? 'chase' : chaserCameraView;
+        engine.setStormChaserMode(true, drivingView);
+      } else if (activeConfig?.mode === 'first-person') {
+        engine.setStormChaserMode(false);
+        engine.setFirstPersonPlacementMode((x, z) => {
+          setIsPlacingFirstPerson(false);
+          setIsFirstPersonMode(true);
+          engine.enterFirstPersonAt(x, z);
+          void handleEnableGyro(true);
+        });
+      } else {
+        engine.setStormChaserMode(false);
+      }
+
+      engine.setPlaying(isPlaying);
+      mountedEngine = engine;
+      engineRef.current = engine;
     });
 
-    const targetTornado = activeConfig?.tornado ?? selectedTornado;
-    const targetOverlay = activeConfig?.overlayMode ?? overlayMode;
-    engine.loadHistoricalTornado(targetTornado);
-    engine.setWeatherOverlay(targetOverlay);
-
-    if (activeConfig?.mode === 'free-steer' || (!activeConfig && isSandbox)) {
-      engine.setStormChaserMode(false);
-      engine.enableSandboxMode();
-    } else if (
-      activeConfig?.mode === 'storm-chaser' ||
-      (!activeConfig && isChaserMode)
-    ) {
-      const drivingView =
-        chaserCameraView === 'first-person' ? 'chase' : chaserCameraView;
-      engine.setStormChaserMode(true, drivingView);
-    } else if (activeConfig?.mode === 'first-person') {
-      engine.setStormChaserMode(false);
-      engine.setFirstPersonPlacementMode((x, z) => {
-        setIsPlacingFirstPerson(false);
-        setIsFirstPersonMode(true);
-        engine.enterFirstPersonAt(x, z);
-        void handleEnableGyro(true);
-      });
-    } else {
-      engine.setStormChaserMode(false);
-    }
-
-    engine.setPlaying(isPlaying);
-    engineRef.current = engine;
-
     return () => {
-      engine.dispose();
+      cancelled = true;
+      if (mountedEngine) {
+        mountedEngine.dispose();
+      }
       engineRef.current = null;
       audioRef.current?.suspend();
       gyroRef.current?.stop();
@@ -323,26 +424,7 @@ export function App() {
     const activePlayback = isPlaying && !isSelectorOpen;
     engineRef.current?.setPlaying(activePlayback);
     audioRef.current?.updateTelemetry(telemetry, activePlayback);
-    if (telemetry.probe.intercepted) unlockMission('probe-intercept');
-    if (telemetry.chaser.isAirborneInVortex) unlockMission('vortex-lift');
-    if (
-      telemetry.chaser.active &&
-      telemetry.chaser.distanceToTornadoMiles < 0.35 &&
-      weather.efScale >= 5
-    ) {
-      unlockMission('ef5-survivor');
-    }
-    if (
-      telemetry.chaser.active &&
-      !telemetry.chaser.onRoad &&
-      telemetry.chaser.vehicleSpeedMph >= 30
-    ) {
-      unlockMission('offroad-wrangler');
-    }
-    if (weather.timeOfDay < 0.3 && telemetry.chaser.active) {
-      unlockMission('night-chaser');
-    }
-  }, [telemetry, isPlaying, isSelectorOpen, weather.efScale, weather.timeOfDay]);
+  }, [telemetry, isPlaying, isSelectorOpen]);
 
   useEffect(() => {
     try {
@@ -445,6 +527,10 @@ export function App() {
   };
 
   const handleStartFirstPersonPlacement = () => {
+    if (!EntitlementService.isFeatureUnlocked('first-person-gyro')) {
+      setIsProUnlockOpen(true);
+      return;
+    }
     setIsChaserMode(false);
     setIsFirstPersonMode(false);
     setIsPlacingFirstPerson(true);
@@ -470,22 +556,6 @@ export function App() {
       engineRef.current?.setFirstPersonPlacementMode(null);
     } else {
       handleStartFirstPersonPlacement();
-    }
-  };
-
-  const handleEnableGyro = async (enable: boolean) => {
-    if (!enable) {
-      gyroRef.current?.stop();
-      setGyroEnabled(false);
-      engineRef.current?.setChaserGyroEnabled(false);
-      return;
-    }
-    const ok = await gyroRef.current?.start(({ yawRad, pitchRad }) => {
-      engineRef.current?.setChaserGyroLook(yawRad, pitchRad);
-    });
-    if (ok) {
-      setGyroEnabled(true);
-      engineRef.current?.setChaserGyroEnabled(true);
     }
   };
 
@@ -529,6 +599,10 @@ export function App() {
   };
 
   const handleDeployProbe = () => {
+    if (!EntitlementService.isFeatureUnlocked('weather-probe')) {
+      setIsProUnlockOpen(true);
+      return;
+    }
     audioRef.current?.unlock();
     engineRef.current?.deployWeatherProbe();
     audioRef.current?.triggerProbeDeploy();
@@ -572,7 +646,10 @@ export function App() {
         isOpen={isSelectorOpen}
         currentTornado={selectedTornado}
         canDismiss={hasLaunchedOnce}
+        defaultTerrain={terrain}
+        defaultSpeed={weather.forwardSpeed}
         onInspectMoment={() => unlockMission('storm-historian')}
+        onRequestProUnlock={() => setIsProUnlockOpen(true)}
         onStartSimulation={handleStartSimulation}
         onClose={() => setIsSelectorOpen(false)}
       />
@@ -630,6 +707,31 @@ export function App() {
           isOpen={isMissionsOpen}
           unlockedIds={unlockedMissions}
           onClose={() => setIsMissionsOpen(false)}
+        />
+
+        <StormSummaryModal
+          isOpen={isSummaryOpen}
+          storm={selectedTornado}
+          telemetry={telemetry}
+          onReplay={() => {
+            setIsSummaryOpen(false);
+            setProgress(0);
+            engineRef.current?.setReplayProgress(0);
+            engineRef.current?.resetProps();
+            setIsPlaying(true);
+            engineRef.current?.setPlaying(true);
+          }}
+          onOpenArchive={() => {
+            setIsSummaryOpen(false);
+            setIsSelectorOpen(true);
+          }}
+          onClose={() => setIsSummaryOpen(false)}
+        />
+
+        <ProUnlockModal
+          isOpen={isProUnlockOpen}
+          onUnlocked={() => setIsProUnlockOpen(false)}
+          onClose={() => setIsProUnlockOpen(false)}
         />
       </Suspense>
 

@@ -113,7 +113,7 @@ export class SceneManager {
   private onProgressCallback?: (progress: number) => void;
   private onTelemetryCallback?: (telemetry: LiveTelemetry) => void;
   private onAudioEventCallback?: (
-    event: 'thunder' | 'power-flash' | 'probe-intercept'
+    event: 'thunder' | 'power-flash' | 'probe-intercept' | 'track-complete'
   ) => void;
   private onSurveySelectCallback?: (report: DamageSurveyReport) => void;
 
@@ -127,7 +127,9 @@ export class SceneManager {
     initialTerrain: TerrainSettings,
     onProgress?: (progress: number) => void,
     onTelemetry?: (telemetry: LiveTelemetry) => void,
-    onAudioEvent?: (event: 'thunder' | 'power-flash' | 'probe-intercept') => void
+    onAudioEvent?: (
+      event: 'thunder' | 'power-flash' | 'probe-intercept' | 'track-complete'
+    ) => void
   ) {
     this.container = container;
     this.weather = { ...initialWeather };
@@ -998,8 +1000,14 @@ export class SceneManager {
         // - Ground Truck / 1st-Person Mode: ~8.7 min per full track at 1.0x (0.0019/sec)
         const replayRate = this.chaserSystem.isActive() ? 0.0019 : 0.007;
         this.replayProgress += dt * replayRate * this.weather.forwardSpeed;
-        if (this.replayProgress > 1) this.replayProgress = 0;
-        this.onProgressCallback?.(this.replayProgress);
+        if (this.replayProgress >= 1) {
+          this.replayProgress = 1;
+          this.isPlaying = false;
+          this.onProgressCallback?.(1);
+          this.onAudioEventCallback?.('track-complete');
+        } else {
+          this.onProgressCallback?.(this.replayProgress);
+        }
       }
 
       const pts = this.activeTornado.path;

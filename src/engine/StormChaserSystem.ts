@@ -844,9 +844,18 @@ export class StormChaserSystem {
 
       const lateralGrip = roadQuery.onPavedRoad ? 10.0 : 4.5;
       const centrifugalSlip = -yawRate * this.forwardVel * 0.14;
+      const distMilesPre =
+        this.vehiclePos.distanceTo(tornadoPos) / 11.0;
+      const rfdCrosswind =
+        efScale >= 2 && distMilesPre < 1.15
+          ? (1 - distMilesPre / 1.15) *
+            (efScale / 5) *
+            0.14 *
+            Math.sin(elapsed * 2.7 + this.vehiclePos.x * 0.2)
+          : 0;
       this.lateralVel = THREE.MathUtils.lerp(
         this.lateralVel,
-        centrifugalSlip,
+        centrifugalSlip + rfdCrosswind,
         Math.min(1, dt * lateralGrip)
       );
 
@@ -1055,6 +1064,15 @@ export class StormChaserSystem {
 
     const rawHeadingDeg =
       ((Math.round((-this.vehicleYaw * 180) / Math.PI) % 360) + 360) % 360;
+    const fwdX = -Math.sin(this.vehicleYaw);
+    const fwdZ = -Math.cos(this.vehicleYaw);
+    const toTorX = tornadoPos.x - this.vehiclePos.x;
+    const toTorZ = tornadoPos.z - this.vehiclePos.z;
+    const dotFwd = toTorX * fwdX + toTorZ * fwdZ;
+    const dotRight = toTorX * -fwdZ + toTorZ * fwdX;
+    const bearingToTornadoDeg = Math.round(
+      (Math.atan2(dotRight, dotFwd) * 180) / Math.PI
+    );
     const altitudeFeetAGL = Math.max(
       0,
       Math.round(this.vortexAltitudeAboveGround * 420)
@@ -1077,6 +1095,7 @@ export class StormChaserSystem {
       isAirborneInVortex: this.isAirborneInVortex,
       altitudeFeetAGL,
       gyroEnabled: this.gyroEnabled,
+      bearingToTornadoDeg,
     };
   }
 

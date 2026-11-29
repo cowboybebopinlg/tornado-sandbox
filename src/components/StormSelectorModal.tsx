@@ -37,12 +37,14 @@ import {
   EF_SCALE_GUIDE,
   HISTORICAL_TORNADOES,
 } from '../data/historicalTornadoes';
+import { EntitlementService } from '../services/EntitlementService';
 import { GeoProjection } from '../services/GeoProjection';
 import { TILE_PROVIDERS } from '../services/MapTileService';
 import type {
   HistoricalTornado,
   MapBasemapStyle,
   SimulationLaunchConfig,
+  TerrainSettings,
   WeatherOverlayMode,
 } from '../types/sandbox';
 import { CustomOutbreakBuilder } from './CustomOutbreakBuilder';
@@ -53,7 +55,10 @@ export interface StormSelectorModalProps {
   isOpen: boolean;
   currentTornado: HistoricalTornado;
   canDismiss: boolean;
+  defaultTerrain?: TerrainSettings;
+  defaultSpeed?: number;
   onInspectMoment?: () => void;
+  onRequestProUnlock?: () => void;
   onStartSimulation: (config: SimulationLaunchConfig) => void;
   onClose: () => void;
 }
@@ -75,7 +80,10 @@ export const StormSelectorModal: React.FC<StormSelectorModalProps> = ({
   isOpen,
   currentTornado,
   canDismiss,
+  defaultTerrain,
+  defaultSpeed = 1.0,
   onInspectMoment,
+  onRequestProUnlock,
   onStartSimulation,
   onClose,
 }) => {
@@ -93,18 +101,24 @@ export const StormSelectorModal: React.FC<StormSelectorModalProps> = ({
   const [launchMode, setLaunchMode] = useState<
     'historical-replay' | 'free-steer' | 'storm-chaser' | 'first-person'
   >('historical-replay');
-  const [launchMapStyle, setLaunchMapStyle] =
-    useState<MapBasemapStyle>('osm-standard');
+  const [launchMapStyle, setLaunchMapStyle] = useState<MapBasemapStyle>(
+    defaultTerrain?.mapStyle ?? 'osm-standard'
+  );
   const [launchOverlay, setLaunchOverlay] =
     useState<WeatherOverlayMode>('none');
   const [launchLighting, setLaunchLighting] = useState<
     'historical' | 'daylight' | 'night'
   >('historical');
-  const [launchSpeed, setLaunchSpeed] = useState<number>(1.0);
-  const [useRealElevation, setUseRealElevation] = useState<boolean>(true);
-  const [show3DRoads, setShow3DRoads] = useState<boolean>(true);
-  const [showConeLifespanSwath, setShowConeLifespanSwath] =
-    useState<boolean>(true);
+  const [launchSpeed, setLaunchSpeed] = useState<number>(defaultSpeed);
+  const [useRealElevation, setUseRealElevation] = useState<boolean>(
+    defaultTerrain?.useRealElevation ?? true
+  );
+  const [show3DRoads, setShow3DRoads] = useState<boolean>(
+    defaultTerrain?.show3DRoads ?? true
+  );
+  const [showConeLifespanSwath, setShowConeLifespanSwath] = useState<boolean>(
+    defaultTerrain?.showConeLifespanSwath ?? true
+  );
   const [showSetupOptions, setShowSetupOptions] = useState<boolean>(false);
 
   if (!isOpen) return null;
@@ -133,10 +147,18 @@ export const StormSelectorModal: React.FC<StormSelectorModalProps> = ({
       return;
     }
     if (item.kind === 'custom-builder') {
+      if (!EntitlementService.isFeatureUnlocked('custom-outbreak')) {
+        onRequestProUnlock?.();
+        return;
+      }
       setViewStage('custom');
     } else if (item.kind === 'us-map') {
       setViewStage('us-map');
     } else {
+      if (!EntitlementService.isStormUnlocked(item.storm.id)) {
+        onRequestProUnlock?.();
+        return;
+      }
       setCustomStormOverride(null);
       setViewStage('detail');
     }
@@ -384,11 +406,18 @@ export const StormSelectorModal: React.FC<StormSelectorModalProps> = ({
                           <span className="rounded-lg bg-slate-800 px-2.5 py-1 text-[11px] font-extrabold text-sky-300">
                             {storm.date} • {storm.state}
                           </span>
-                          <span
-                            className={`rounded-xl bg-gradient-to-br ${cardEf.color} px-3 py-1 text-xs font-black text-slate-950 shadow`}
-                          >
-                            EF{storm.efRating}
-                          </span>
+                          <div className="flex items-center gap-1.5">
+                            {!EntitlementService.isStormUnlocked(storm.id) && (
+                              <span className="rounded bg-amber-500/20 px-2 py-0.5 font-mono text-[10px] font-black text-amber-300 border border-amber-400/40">
+                                PRO
+                              </span>
+                            )}
+                            <span
+                              className={`rounded-xl bg-gradient-to-br ${cardEf.color} px-3 py-1 text-xs font-black text-slate-950 shadow`}
+                            >
+                              EF{storm.efRating}
+                            </span>
+                          </div>
                         </div>
                         <div className="mt-2.5 text-[11px] font-black uppercase tracking-wider text-amber-300">
                           {storm.nickname}

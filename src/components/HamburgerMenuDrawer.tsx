@@ -60,16 +60,21 @@ export const HamburgerMenuDrawer: React.FC<HamburgerMenuDrawerProps> = ({
       />
 
       {/* Left Slide-Out Panel */}
-      <nav className="relative z-10 flex h-full w-72 max-w-[85vw] flex-col justify-between border-r border-white/15 bg-slate-900 p-4 shadow-2xl">
+      <nav className="doppler-drawer relative z-10 flex h-full w-72 max-w-[85vw] flex-col justify-between border-r border-slate-700/70 p-4">
         <div className="space-y-4">
-          <div className="flex items-center justify-between border-b border-white/10 pb-3">
-            <div className="flex items-center gap-2">
-              <div className="flex h-8 w-8 items-center justify-center rounded-xl bg-sky-400 text-slate-950">
+          <div className="flex items-center justify-between border-b border-slate-700/60 pb-3">
+            <div className="flex items-center gap-2.5">
+              <div className="flex h-8 w-8 items-center justify-center rounded-md border border-sky-400/50 bg-sky-500/20 text-sky-300">
                 <Wind className="h-4 w-4" />
               </div>
-              <span className="text-sm font-black text-white">
-                Tornado Alley 3D
-              </span>
+              <div>
+                <div className="font-mono text-[9px] font-bold uppercase tracking-[0.14em] text-sky-400">
+                  NWS Command
+                </div>
+                <span className="text-sm font-extrabold tracking-tight text-white">
+                  Tornado Alley 3D
+                </span>
+              </div>
             </div>
             <button
               onClick={onClose}

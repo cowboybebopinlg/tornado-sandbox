@@ -136,7 +136,7 @@ export const CustomOutbreakBuilder: React.FC<CustomOutbreakBuilderProps> = ({
   return (
     <div className="mx-auto grid w-full max-w-6xl flex-1 grid-cols-1 gap-4 overflow-y-auto p-4 sm:p-6 lg:grid-cols-12">
       {/* LEFT: INTERACTIVE TRACK DRAWING PAD */}
-      <div className="flex flex-col rounded-3xl border border-white/15 bg-slate-900 p-4 shadow-2xl lg:col-span-7">
+      <div className="doppler-panel flex flex-col rounded-xl p-4 lg:col-span-7">
         <div className="mb-2 flex items-center justify-between gap-2">
           <div>
             <h2 className="text-sm font-black uppercase tracking-wider text-emerald-300 sm:text-base">
@@ -219,7 +219,7 @@ export const CustomOutbreakBuilder: React.FC<CustomOutbreakBuilderProps> = ({
       </div>
 
       {/* RIGHT: STORM CUSTOMIZATION & LAUNCH */}
-      <div className="flex flex-col justify-between rounded-3xl border border-emerald-400/30 bg-slate-900 p-5 shadow-2xl lg:col-span-5">
+      <div className="doppler-panel flex flex-col justify-between rounded-xl border-emerald-400/30 p-5 lg:col-span-5">
         <div className="space-y-4">
           <div className="flex items-center gap-2 border-b border-white/10 pb-3">
             <Sparkles className="h-5 w-5 text-emerald-400" />

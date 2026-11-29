@@ -83,7 +83,7 @@ export const StormDossierCard: React.FC<StormDossierCardProps> = ({
 
   return (
     <>
-      <div className="overflow-hidden rounded-3xl border border-white/15 bg-slate-900 shadow-xl">
+      <div className="doppler-panel overflow-hidden rounded-xl">
         {/* Hero Image Banner */}
         <div className="relative h-44 w-full bg-slate-950 sm:h-52">
           <img

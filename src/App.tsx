@@ -195,6 +195,8 @@ export function App() {
     lastDamagedCategory: null,
   });
 
+  const pendingLaunchRef = useRef<SimulationLaunchConfig | null>(null);
+
   const unlockMission = (id: string) => {
     void PlatformAchievementsService.unlockAchievement(id);
     setUnlockedMissions((prev) => {
@@ -210,42 +212,112 @@ export function App() {
   };
 
   useEffect(() => {
-    if (!mountRef.current) return;
     const audio = new StormAudioService();
     audioRef.current = audio;
     const gyro = new GyroOrientationService();
     gyroRef.current = gyro;
 
-    const engine = new SceneManager(
-      mountRef.current,
-      INITIAL_WEATHER,
-      INITIAL_TERRAIN,
-      (p) => setProgress(p),
-      (t) => setTelemetry(t),
-      (evt) => {
-        if (evt === 'thunder') audio.triggerThunder(0.75);
-        else if (evt === 'power-flash') audio.triggerPowerFlash();
-        else if (evt === 'probe-intercept') audio.triggerProbeIntercept();
-      }
-    );
-    // Keep engine idle/paused on initial startup until user launches a storm from the Turnstile/Overview!
-    engine.setPlaying(false);
-    engine.setWeatherOverlay(INITIAL_OVERLAY);
-    engine.setOnSurveySelect((report) => {
-      setSurveyReport(report);
-      unlockMission('nws-surveyor');
-    });
-    engineRef.current = engine;
-
     return () => {
-      engine.dispose();
-      engineRef.current = null;
       audio.dispose();
       audioRef.current = null;
       gyro.stop();
       gyroRef.current = null;
     };
   }, []);
+
+  // Mount and allocate the 3D SceneManager ONLY while the user is on the map screen.
+  // Leaving to the Turnstile/Overview completely disposes WebGL resources and suspends audio.
+  useEffect(() => {
+    if (isSelectorOpen || !mountRef.current) {
+      audioRef.current?.suspend();
+      gyroRef.current?.stop();
+      return;
+    }
+
+    const activeConfig = pendingLaunchRef.current;
+    pendingLaunchRef.current = null;
+
+    const initialWeather = activeConfig
+      ? {
+          ...weather,
+          efScale: activeConfig.tornado.efRating,
+          funnelWidth: Math.min(
+            2.6,
+            Math.max(0.7, activeConfig.tornado.widthYards / 1500)
+          ),
+          forwardSpeed: activeConfig.playbackSpeed,
+          timeOfDay: activeConfig.timeOfDay,
+        }
+      : weather;
+
+    const initialTerrain = activeConfig
+      ? {
+          ...terrain,
+          mapStyle: activeConfig.mapStyle,
+          useRealElevation: activeConfig.useRealElevation,
+          show3DRoads: activeConfig.show3DRoads,
+          showConeLifespanSwath: activeConfig.showConeLifespanSwath,
+        }
+      : terrain;
+
+    const engine = new SceneManager(
+      mountRef.current,
+      initialWeather,
+      initialTerrain,
+      (p) => setProgress(p),
+      (t) => setTelemetry(t),
+      (evt) => {
+        if (evt === 'thunder') audioRef.current?.triggerThunder(0.75);
+        else if (evt === 'power-flash') audioRef.current?.triggerPowerFlash();
+        else if (evt === 'probe-intercept') audioRef.current?.triggerProbeIntercept();
+      }
+    );
+
+    engine.setOnSurveySelect((report) => {
+      setSurveyReport(report);
+      unlockMission('nws-surveyor');
+    });
+
+    const targetTornado = activeConfig?.tornado ?? selectedTornado;
+    const targetOverlay = activeConfig?.overlayMode ?? overlayMode;
+    engine.loadHistoricalTornado(targetTornado);
+    engine.setWeatherOverlay(targetOverlay);
+
+    if (activeConfig?.mode === 'free-steer' || (!activeConfig && isSandbox)) {
+      engine.setStormChaserMode(false);
+      engine.enableSandboxMode();
+    } else if (
+      activeConfig?.mode === 'storm-chaser' ||
+      (!activeConfig && isChaserMode)
+    ) {
+      const drivingView =
+        chaserCameraView === 'first-person' ? 'chase' : chaserCameraView;
+      engine.setStormChaserMode(true, drivingView);
+    } else if (activeConfig?.mode === 'first-person') {
+      engine.setStormChaserMode(false);
+      engine.setFirstPersonPlacementMode((x, z) => {
+        setIsPlacingFirstPerson(false);
+        setIsFirstPersonMode(true);
+        engine.enterFirstPersonAt(x, z);
+        void handleEnableGyro(true);
+      });
+    } else {
+      engine.setStormChaserMode(false);
+    }
+
+    engine.setPlaying(isPlaying);
+    engineRef.current = engine;
+
+    return () => {
+      engine.dispose();
+      engineRef.current = null;
+      audioRef.current?.suspend();
+      gyroRef.current?.stop();
+    };
+    // Intentionally keyed on `isSelectorOpen` so the 3D scene is created on map entry
+    // and completely unloaded from memory whenever the user returns to the Turnstile.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isSelectorOpen]);
 
   useEffect(() => {
     const activePlayback = isPlaying && !isSelectorOpen;
@@ -292,10 +364,6 @@ export function App() {
         unlockMission('alley-explorer');
       }
     }
-    setSelectedTornado(tornado);
-    setHasLaunchedOnce(true);
-    setIsSelectorOpen(false);
-    setIsPlaying(true);
 
     const updatedWeather: WeatherSettings = {
       ...weather,
@@ -313,49 +381,40 @@ export function App() {
       showConeLifespanSwath: config.showConeLifespanSwath,
     };
 
+    pendingLaunchRef.current = config;
+    setSelectedTornado(tornado);
+    setHasLaunchedOnce(true);
     setWeather(updatedWeather);
     setTerrain(updatedTerrain);
     setOverlayMode(config.overlayMode);
-
-    engineRef.current?.applyWeatherSettings(updatedWeather);
-    engineRef.current?.applyTerrainSettings(updatedTerrain);
-    engineRef.current?.loadHistoricalTornado(tornado);
-    engineRef.current?.setWeatherOverlay(config.overlayMode);
 
     if (config.mode === 'free-steer') {
       setIsSandbox(true);
       setIsChaserMode(false);
       setIsFirstPersonMode(false);
+      setIsPlacingFirstPerson(false);
       void handleEnableGyro(false);
-      engineRef.current?.setStormChaserMode(false);
-      engineRef.current?.enableSandboxMode();
     } else if (config.mode === 'storm-chaser') {
       setIsSandbox(false);
       setIsChaserMode(true);
       setIsFirstPersonMode(false);
+      setIsPlacingFirstPerson(false);
       void handleEnableGyro(false);
-      const drivingView =
-        chaserCameraView === 'first-person' ? 'chase' : chaserCameraView;
-      engineRef.current?.setStormChaserMode(true, drivingView);
     } else if (config.mode === 'first-person') {
       setIsSandbox(false);
       setIsChaserMode(false);
       setIsFirstPersonMode(false);
       setIsPlacingFirstPerson(true);
-      engineRef.current?.setStormChaserMode(false);
-      engineRef.current?.setFirstPersonPlacementMode((x, z) => {
-        setIsPlacingFirstPerson(false);
-        setIsFirstPersonMode(true);
-        engineRef.current?.enterFirstPersonAt(x, z);
-        void handleEnableGyro(true);
-      });
     } else {
       setIsSandbox(false);
       setIsChaserMode(false);
       setIsFirstPersonMode(false);
+      setIsPlacingFirstPerson(false);
       void handleEnableGyro(false);
-      engineRef.current?.setStormChaserMode(false);
     }
+
+    setIsPlaying(true);
+    setIsSelectorOpen(false);
   };
 
   const handleToggleSandbox = () => {
@@ -492,8 +551,12 @@ export function App() {
 
   return (
     <div
-      className="relative h-full w-full overflow-hidden bg-slate-950"
-      onPointerDown={() => audioRef.current?.unlock()}
+      className="relative h-full w-full overflow-hidden bg-[#070a10]"
+      onPointerDown={() => {
+        if (!isSelectorOpen) {
+          audioRef.current?.unlock();
+        }
+      }}
     >
       {/* Fullscreen 3D Viewport */}
       <div ref={mountRef} className="h-full w-full" />
@@ -571,68 +634,70 @@ export function App() {
       </Suspense>
 
       {/* Stage 3: Interactive 3D HUD, Storm Chaser Driving Dashboard & Slim Bottom Dock */}
-      <ControlDrawer
-        selectedTornado={selectedTornado}
-        progress={progress}
-        onSeekProgress={(val) => {
-          setProgress(val);
-          setIsSandbox(false);
-          engineRef.current?.setReplayProgress(val);
-        }}
-        isPlaying={isPlaying}
-        onTogglePlay={() => {
-          const next = !isPlaying;
-          setIsPlaying(next);
-          engineRef.current?.setPlaying(next);
-        }}
-        isSandbox={isSandbox}
-        onToggleSandbox={handleToggleSandbox}
-        isChaserMode={isChaserMode}
-        onToggleChaserMode={handleToggleChaserMode}
-        isFirstPersonMode={isFirstPersonMode}
-        isPlacingFirstPerson={isPlacingFirstPerson}
-        onToggleFirstPersonMode={handleToggleFirstPersonMode}
-        onCancelPlaceFirstPerson={() => {
-          setIsPlacingFirstPerson(false);
-          engineRef.current?.setFirstPersonPlacementMode(null);
-        }}
-        onRelocateFirstPerson={handleStartFirstPersonPlacement}
-        chaserCameraView={chaserCameraView}
-        onChangeChaserCameraView={handleChangeChaserCameraView}
-        chaserAutoLook={chaserAutoLook}
-        onToggleChaserAutoLook={handleToggleChaserAutoLook}
-        onChaserThrottle={(t) => engineRef.current?.setChaserThrottle(t)}
-        onChaserSteering={(s) => engineRef.current?.setChaserSteering(s)}
-        onChaserSnapToRoad={() => engineRef.current?.snapChaserToRoad()}
-        onRecenterCamera={() => engineRef.current?.recenterCamera()}
-        weather={weather}
-        onChangeWeather={handleWeatherChange}
-        terrain={terrain}
-        onChangeTerrain={handleTerrainChange}
-        overlayMode={overlayMode}
-        onChangeOverlay={handleOverlayChange}
-        telemetry={telemetry}
-        onResetTown={() => engineRef.current?.resetProps()}
-        isMuted={isMuted}
-        photoCount={photos.length}
-        missionCount={unlockedMissions.length}
-        gyroEnabled={gyroEnabled}
-        firstPersonZoom={firstPersonZoom}
-        surveyReport={surveyReport}
-        onDismissSurvey={() => setSurveyReport(null)}
-        onChangeFirstPersonZoom={(z) => {
-          setFirstPersonZoom(z);
-          engineRef.current?.setFirstPersonZoom(z);
-        }}
-        onToggleGyro={() => void handleEnableGyro(!gyroEnabled)}
-        onRecalibrateGyro={() => gyroRef.current?.recalibrate()}
-        onToggleMute={handleToggleMute}
-        onOpenMenu={() => setIsMenuOpen(true)}
-        onOpenScrapbook={() => setIsScrapbookOpen(true)}
-        onOpenMissions={() => setIsMissionsOpen(true)}
-        onDeployProbe={handleDeployProbe}
-        onSnapPhoto={handleSnapPhoto}
-      />
+      {!isSelectorOpen && (
+        <ControlDrawer
+          selectedTornado={selectedTornado}
+          progress={progress}
+          onSeekProgress={(val) => {
+            setProgress(val);
+            setIsSandbox(false);
+            engineRef.current?.setReplayProgress(val);
+          }}
+          isPlaying={isPlaying}
+          onTogglePlay={() => {
+            const next = !isPlaying;
+            setIsPlaying(next);
+            engineRef.current?.setPlaying(next);
+          }}
+          isSandbox={isSandbox}
+          onToggleSandbox={handleToggleSandbox}
+          isChaserMode={isChaserMode}
+          onToggleChaserMode={handleToggleChaserMode}
+          isFirstPersonMode={isFirstPersonMode}
+          isPlacingFirstPerson={isPlacingFirstPerson}
+          onToggleFirstPersonMode={handleToggleFirstPersonMode}
+          onCancelPlaceFirstPerson={() => {
+            setIsPlacingFirstPerson(false);
+            engineRef.current?.setFirstPersonPlacementMode(null);
+          }}
+          onRelocateFirstPerson={handleStartFirstPersonPlacement}
+          chaserCameraView={chaserCameraView}
+          onChangeChaserCameraView={handleChangeChaserCameraView}
+          chaserAutoLook={chaserAutoLook}
+          onToggleChaserAutoLook={handleToggleChaserAutoLook}
+          onChaserThrottle={(t) => engineRef.current?.setChaserThrottle(t)}
+          onChaserSteering={(s) => engineRef.current?.setChaserSteering(s)}
+          onChaserSnapToRoad={() => engineRef.current?.snapChaserToRoad()}
+          onRecenterCamera={() => engineRef.current?.recenterCamera()}
+          weather={weather}
+          onChangeWeather={handleWeatherChange}
+          terrain={terrain}
+          onChangeTerrain={handleTerrainChange}
+          overlayMode={overlayMode}
+          onChangeOverlay={handleOverlayChange}
+          telemetry={telemetry}
+          onResetTown={() => engineRef.current?.resetProps()}
+          isMuted={isMuted}
+          photoCount={photos.length}
+          missionCount={unlockedMissions.length}
+          gyroEnabled={gyroEnabled}
+          firstPersonZoom={firstPersonZoom}
+          surveyReport={surveyReport}
+          onDismissSurvey={() => setSurveyReport(null)}
+          onChangeFirstPersonZoom={(z) => {
+            setFirstPersonZoom(z);
+            engineRef.current?.setFirstPersonZoom(z);
+          }}
+          onToggleGyro={() => void handleEnableGyro(!gyroEnabled)}
+          onRecalibrateGyro={() => gyroRef.current?.recalibrate()}
+          onToggleMute={handleToggleMute}
+          onOpenMenu={() => setIsMenuOpen(true)}
+          onOpenScrapbook={() => setIsScrapbookOpen(true)}
+          onOpenMissions={() => setIsMissionsOpen(true)}
+          onDeployProbe={handleDeployProbe}
+          onSnapPhoto={handleSnapPhoto}
+        />
+      )}
     </div>
   );
 }

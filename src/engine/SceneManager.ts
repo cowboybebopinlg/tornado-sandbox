@@ -993,10 +993,10 @@ export class SceneManager {
 
     if (!this.sandboxMode && this.activeTornado.path.length > 1) {
       if (this.isPlaying) {
-        // Calibrated cinematic pacing:
-        // - Overhead 3D Map Mode: ~71s per full track at 1.0x (0.014/sec) so cone morphing & radar are easy to study
-        // - Ground Truck / 1st-Person Mode: ~4.3 min per full track at 1.0x (0.0038/sec) for realistic ~20-30 MPH storm motion
-        const replayRate = this.chaserSystem.isActive() ? 0.0038 : 0.014;
+        // Calibrated cinematic pacing (50% slower for relaxed storm study & driving):
+        // - Overhead 3D Map Mode: ~142s per full track at 1.0x (0.007/sec)
+        // - Ground Truck / 1st-Person Mode: ~8.7 min per full track at 1.0x (0.0019/sec)
+        const replayRate = this.chaserSystem.isActive() ? 0.0019 : 0.007;
         this.replayProgress += dt * replayRate * this.weather.forwardSpeed;
         if (this.replayProgress > 1) this.replayProgress = 0;
         this.onProgressCallback?.(this.replayProgress);
@@ -1279,6 +1279,19 @@ export class SceneManager {
     window.removeEventListener('keyup', this.handleKeyUp);
     window.removeEventListener('resize', this.handleResize);
     this.controls.dispose();
+    this.scene.traverse((obj) => {
+      const renderable = obj as THREE.Mesh;
+      if (renderable.geometry) {
+        renderable.geometry.dispose();
+      }
+      const mat = renderable.material;
+      if (Array.isArray(mat)) {
+        mat.forEach((m) => m.dispose());
+      } else if (mat) {
+        mat.dispose();
+      }
+    });
+    this.scene.clear();
     this.renderer.dispose();
     if (this.renderer.domElement.parentNode === this.container) {
       this.container.removeChild(this.renderer.domElement);

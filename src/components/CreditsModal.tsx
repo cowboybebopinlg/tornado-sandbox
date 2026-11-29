@@ -7,7 +7,8 @@
  */
 
 import React from 'react';
-import { FileText, X } from 'lucide-react';
+import { X } from 'lucide-react';
+import { ConsoleHeader, SecondaryButton } from './ui/primitives';
 
 export interface CreditsModalProps {
   isOpen: boolean;
@@ -21,32 +22,21 @@ export const CreditsModal: React.FC<CreditsModalProps> = ({
   if (!isOpen) return null;
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/90 p-4 backdrop-blur-xl">
-      <div className="flex max-h-[85dvh] w-full max-w-2xl flex-col overflow-hidden rounded-3xl border border-white/15 bg-slate-900 shadow-2xl">
-        <div className="flex items-center justify-between border-b border-white/10 px-5 py-4">
-          <div className="flex items-center gap-2.5">
-            <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-sky-400 text-slate-950">
-              <FileText className="h-5 w-5" />
-            </div>
-            <div>
-              <h2 className="text-base font-black text-white">
-                Credits, Data Sources & Licenses
-              </h2>
-              <p className="text-xs text-slate-400">
-                Open scientific data & open-source attributions
-              </p>
-            </div>
-          </div>
-          <button
-            onClick={onClose}
-            className="flex h-9 w-9 items-center justify-center rounded-full bg-slate-800 text-slate-200 hover:bg-slate-700"
-            aria-label="Close Credits"
-          >
-            <X className="h-4 w-4" />
-          </button>
-        </div>
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#070a10]/90 p-4 backdrop-blur-xl">
+      <div className="doppler-panel flex max-h-[85dvh] w-full max-w-2xl flex-col overflow-hidden rounded-xl">
+        <ConsoleHeader
+          eyebrow="Data & Attributions"
+          title="Credits, Data Sources & Licenses"
+          subtitle="Open scientific data & open-source attributions"
+          accent="cyan"
+          rightSlot={
+            <SecondaryButton size="sm" onClick={onClose} aria-label="Close Credits">
+              <X className="h-4 w-4" />
+            </SecondaryButton>
+          }
+        />
 
-        <div className="space-y-3 overflow-y-auto p-5 text-xs leading-relaxed text-slate-300">
+        <div className="doppler-scrollbar space-y-3 overflow-y-auto p-5 text-xs leading-relaxed text-slate-300">
           <CreditSection
             title="🌪️ Historical Tornado & Weather Radar Data"
             items={[

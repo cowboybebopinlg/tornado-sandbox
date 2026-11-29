@@ -88,18 +88,18 @@ export const TopTelemetryHud: React.FC<TopTelemetryHudProps> = ({
           <button
             onClick={onOpenMenu}
             title="Open Navigation Menu"
-            className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl border border-white/15 bg-slate-900/88 text-white shadow-xl backdrop-blur-xl transition hover:border-sky-400/60 active:scale-95"
+            className="doppler-drawer flex h-11 w-11 shrink-0 items-center justify-center rounded-xl text-white transition hover:border-sky-400/70 active:scale-95"
             aria-label="Open Menu"
           >
             <Menu className="h-5 w-5" />
           </button>
 
-          <div className="flex max-w-[56vw] items-center gap-2 rounded-2xl border border-white/15 bg-slate-900/88 px-2.5 py-1.5 text-left shadow-xl backdrop-blur-xl sm:max-w-md sm:px-3 sm:py-2">
+          <div className="doppler-drawer flex max-w-[56vw] items-center gap-2 rounded-xl px-2.5 py-1.5 text-left sm:max-w-md sm:px-3 sm:py-2">
             <div
-              className={`flex h-9 w-9 shrink-0 flex-col items-center justify-center rounded-xl bg-gradient-to-br ${efMeta.color} text-slate-950 shadow`}
+              className={`flex h-9 w-9 shrink-0 flex-col items-center justify-center rounded-lg bg-gradient-to-br ${efMeta.color} font-mono text-slate-950 shadow`}
             >
               <span className="text-[11px] font-black leading-none">EF{efScale}</span>
-              <span className="mt-0.5 text-[9px] font-extrabold leading-none">
+              <span className="mt-0.5 text-[9px] font-extrabold leading-none tabular-nums">
                 {telemetry.currentWindMph}
               </span>
             </div>
@@ -124,7 +124,7 @@ export const TopTelemetryHud: React.FC<TopTelemetryHudProps> = ({
           <button
             onClick={onOpenScrapbook}
             title="Storm Chaser Photo Scrapbook"
-            className="relative flex h-10 items-center gap-1 rounded-2xl border border-white/15 bg-slate-900/88 px-2.5 text-xs font-black text-fuchsia-300 shadow-xl backdrop-blur-xl active:scale-95"
+            className="doppler-drawer relative flex h-10 items-center gap-1 rounded-xl px-2.5 font-mono text-xs font-black text-fuchsia-300 transition hover:border-fuchsia-400/60 active:scale-95"
           >
             <Camera className="h-4 w-4" />
             {photoCount > 0 && <span>{photoCount}</span>}

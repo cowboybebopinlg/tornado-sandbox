@@ -43,7 +43,7 @@ export const UsStormMapSelector: React.FC<UsStormMapSelectorProps> = ({
   return (
     <div className="mx-auto grid w-full max-w-6xl flex-1 grid-cols-1 gap-4 overflow-y-auto p-4 sm:p-6 lg:grid-cols-12">
       {/* LEFT: INTERACTIVE U.S. TORNADO ALLEY & DIXIE ALLEY SVG MAP */}
-      <div className="relative flex flex-col justify-between overflow-hidden rounded-3xl border border-white/15 bg-slate-900/95 p-4 shadow-2xl lg:col-span-8">
+      <div className="doppler-panel relative flex flex-col justify-between overflow-hidden rounded-xl p-4 lg:col-span-8">
         <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
           <div>
             <h2 className="text-sm font-black uppercase tracking-wider text-sky-300 sm:text-base">
@@ -186,7 +186,7 @@ export const UsStormMapSelector: React.FC<UsStormMapSelectorProps> = ({
       </div>
 
       {/* RIGHT: SELECTED PIN PREVIEW & LAUNCH CARD */}
-      <div className="flex flex-col justify-between rounded-3xl border border-sky-400/30 bg-slate-900 p-5 shadow-2xl lg:col-span-4">
+      <div className="doppler-panel flex flex-col justify-between rounded-xl border-sky-400/30 p-5 lg:col-span-4">
         <div>
           <div className="flex items-start justify-between gap-2">
             <div>

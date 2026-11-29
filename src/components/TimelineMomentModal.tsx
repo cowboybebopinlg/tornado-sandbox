@@ -56,15 +56,15 @@ export const TimelineMomentModal: React.FC<TimelineMomentModalProps> = ({
 
   return (
     <div
-      className="fixed inset-0 z-[60] flex items-center justify-center bg-slate-950/90 p-4 backdrop-blur-xl"
+      className="fixed inset-0 z-[60] flex items-center justify-center bg-[#070a10]/90 p-4 backdrop-blur-xl"
       onClick={onClose}
     >
       <div
-        className="flex max-h-[90dvh] w-full max-w-2xl flex-col overflow-hidden rounded-3xl border border-white/15 bg-slate-900 shadow-2xl"
+        className="doppler-panel flex max-h-[90dvh] w-full max-w-2xl flex-col overflow-hidden rounded-xl"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Header */}
-        <div className="flex items-start justify-between gap-3 border-b border-white/10 px-5 py-3.5">
+        <div className="doppler-header flex items-start justify-between gap-3 px-5 py-3.5">
           <div className="min-w-0 flex-1">
             <div className="flex flex-wrap items-center gap-2">
               <span className="rounded-lg bg-slate-950 px-2.5 py-0.5 font-mono text-xs font-black text-sky-300">

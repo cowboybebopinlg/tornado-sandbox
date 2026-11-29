@@ -85,15 +85,15 @@ export class RoadNetworkSystem {
 
       const baseLift =
         seg.kind === 'interstate'
-          ? 0.22
+          ? 0.048
           : seg.kind === 'primary'
-          ? 0.2
-          : 0.18;
+          ? 0.045
+          : 0.042;
 
-      const densePts = this.subdividePolyline(cleanPoints, 0.8);
+      const densePts = this.subdividePolyline(cleanPoints, 0.45);
 
-      // 1. Concrete / Gravel Roadbed Embankment & Curbs
-      const shoulder = this.createRibbonGeometry(
+      // 1. Concrete / Gravel Roadbed Embankment & Grounded Skirts
+      const shoulder = this.createEmbankmentRibbonGeometry(
         densePts,
         shoulderHalfWidth,
         baseLift,
@@ -105,7 +105,7 @@ export class RoadNetworkSystem {
       const asphalt = this.createRibbonGeometry(
         densePts,
         asphaltHalfWidth,
-        baseLift + 0.025,
+        baseLift + 0.02,
         sampleHeight
       );
       if (asphalt) asphaltGeos.push(asphalt);
@@ -120,7 +120,7 @@ export class RoadNetworkSystem {
       const stripe = this.createRibbonGeometry(
         densePts,
         stripeWidth,
-        baseLift + 0.05,
+        baseLift + 0.036,
         sampleHeight
       );
       if (stripe) yellowStripeGeos.push(stripe);
@@ -131,7 +131,7 @@ export class RoadNetworkSystem {
           densePts,
           asphaltHalfWidth - 0.07,
           0.04,
-          baseLift + 0.045,
+          baseLift + 0.032,
           sampleHeight
         );
         if (leftEdge) whiteEdgeGeos.push(leftEdge);
@@ -140,7 +140,7 @@ export class RoadNetworkSystem {
           densePts,
           -(asphaltHalfWidth - 0.07),
           0.04,
-          baseLift + 0.045,
+          baseLift + 0.032,
           sampleHeight
         );
         if (rightEdge) whiteEdgeGeos.push(rightEdge);
@@ -351,7 +351,7 @@ export class RoadNetworkSystem {
     const p1 = pts[idx + 1];
     const x = THREE.MathUtils.lerp(p0.x, p1.x, frac);
     const z = THREE.MathUtils.lerp(p0.z, p1.z, frac);
-    const y = sampleHeight(x, z) + 0.26;
+    const y = sampleHeight(x, z) + 0.08;
     const headingRad = Math.atan2(p1.z - p0.z, p1.x - p0.x);
 
     return {
@@ -382,6 +382,72 @@ export class RoadNetworkSystem {
     }
     out.push(pts[pts.length - 1]);
     return out;
+  }
+
+  private createEmbankmentRibbonGeometry(
+    pts: Array<{ x: number; z: number }>,
+    halfWidth: number,
+    yOffset: number,
+    sampleHeight: (x: number, z: number) => number
+  ): THREE.BufferGeometry | null {
+    if (pts.length < 2) return null;
+
+    const positions: number[] = [];
+    const indices: number[] = [];
+    const skirtWidth = 0.16;
+
+    for (let i = 0; i < pts.length; i++) {
+      const curr = pts[i];
+      const prev = i > 0 ? pts[i - 1] : curr;
+      const next = i < pts.length - 1 ? pts[i + 1] : curr;
+
+      let tx = next.x - prev.x;
+      let tz = next.z - prev.z;
+      const len = Math.hypot(tx, tz) || 1;
+      tx /= len;
+      tz /= len;
+
+      const nx = -tz;
+      const nz = tx;
+
+      const lx = curr.x + nx * halfWidth;
+      const lz = curr.z + nz * halfWidth;
+      const rx = curr.x - nx * halfWidth;
+      const rz = curr.z - nz * halfWidth;
+
+      const slx = curr.x + nx * (halfWidth + skirtWidth);
+      const slz = curr.z + nz * (halfWidth + skirtWidth);
+      const srx = curr.x - nx * (halfWidth + skirtWidth);
+      const srz = curr.z - nz * (halfWidth + skirtWidth);
+
+      const centerY = sampleHeight(curr.x, curr.z);
+      const ly = Math.max(sampleHeight(lx, lz), centerY - 0.04) + yOffset;
+      const ry = Math.max(sampleHeight(rx, rz), centerY - 0.04) + yOffset;
+      const sly = sampleHeight(slx, slz) - 0.24;
+      const sry = sampleHeight(srx, srz) - 0.24;
+
+      positions.push(slx, sly, slz, lx, ly, lz, rx, ry, rz, srx, sry, srz);
+
+      if (i < pts.length - 1) {
+        const b = i * 4;
+        // Left embankment slope, top deck, right embankment slope
+        indices.push(b, b + 4, b + 1, b + 1, b + 4, b + 5);
+        indices.push(b + 1, b + 5, b + 2, b + 2, b + 5, b + 6);
+        indices.push(b + 2, b + 6, b + 3, b + 3, b + 6, b + 7);
+      }
+    }
+
+    if (positions.length < 24 || indices.length < 9) {
+      return null;
+    }
+
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute(
+      'position',
+      new THREE.Float32BufferAttribute(positions, 3)
+    );
+    geo.setIndex(indices);
+    return geo;
   }
 
   private createRibbonGeometry(
@@ -427,14 +493,11 @@ export class RoadNetworkSystem {
       const rx = cx - nx * halfWidth;
       const rz = cz - nz * halfWidth;
 
-      const maxGroundY = Math.max(
-        sampleHeight(curr.x, curr.z),
-        sampleHeight(lx, lz),
-        sampleHeight(rx, rz)
-      );
-      const y = maxGroundY + yOffset;
+      const centerY = sampleHeight(curr.x, curr.z);
+      const ly = Math.max(sampleHeight(lx, lz), centerY - 0.04) + yOffset;
+      const ry = Math.max(sampleHeight(rx, rz), centerY - 0.04) + yOffset;
 
-      positions.push(lx, y, lz, rx, y, rz);
+      positions.push(lx, ly, lz, rx, ry, rz);
 
       if (i < pts.length - 1) {
         const base = i * 2;

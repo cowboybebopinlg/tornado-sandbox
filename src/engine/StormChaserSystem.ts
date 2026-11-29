@@ -38,8 +38,8 @@ const TRUCK_SCALE = 0.085;
  * Top highway speed of 1.05 units/sec corresponds to 85 MPH on the chaser speedometer
  * and lets the player comfortably steer along highways and intersections!
  */
-const MAX_ROAD_SPEED_UNITS = 1.05; // 85 MPH on paved highways
-const MAX_OFFROAD_SPEED_UNITS = 0.55; // 45 MPH off-road in dirt/grass
+const MAX_ROAD_SPEED_UNITS = 0.525; // 85 MPH on paved highways (50% reduced world speed)
+const MAX_OFFROAD_SPEED_UNITS = 0.275; // 45 MPH off-road in dirt/grass
 const ENGINE_FORCE = 0.95; // Smooth, progressive ~3.5s 0-60 MPH acceleration
 const BRAKE_FORCE = 2.4; // Crisp hydraulic disc braking
 const REVERSE_FORCE = 0.65;
@@ -108,8 +108,8 @@ export class StormChaserSystem {
     this.truckGroup.scale.setScalar(TRUCK_SCALE);
     scene.add(this.truckGroup);
 
-    // Interior cab point light scaled for life-size cab
-    this.cabLight = new THREE.PointLight('#bae6fd', 1.2, 0.85);
+    // Subtle interior cab fill light scaled for 0.085x truck group
+    this.cabLight = new THREE.PointLight('#bae6fd', 0.012, 0.35, 1);
     this.cabLight.position.set(0, 1.54, -0.25);
     this.truckGroup.add(this.cabLight);
 
@@ -154,8 +154,8 @@ export class StormChaserSystem {
             const mesh = child as THREE.Mesh;
             mesh.material = new THREE.MeshStandardMaterial({
               vertexColors: true,
-              roughness: 0.42,
-              metalness: 0.25,
+              roughness: 0.85,
+              metalness: 0.05,
               flatShading: true,
             });
           }
@@ -557,16 +557,16 @@ export class StormChaserSystem {
         this.vehiclePos.z + lookDirZ * 18
       );
     } else {
-      // THIRD-PERSON CHASE VIEW (Calibrated for life-size `TRUCK_SCALE = 0.085` pickup!):
-      // Follow 0.58 units (~85 meters / 4 truck lengths) behind and 0.28 units above the road
-      // so the pickup truck looks life-sized on the highway while the mile-wide tornado towers ahead!
-      const chaseDist = this.isAirborneInVortex ? 0.95 : 0.58;
+      // THIRD-PERSON CHASE VIEW:
+      // Elevated & pulled back so the truck sits in the lower third of the frame
+      // with a clear view of the road, terrain, and tornado ahead.
+      const chaseDist = this.isAirborneInVortex ? 1.55 : 1.15;
       const camX = this.vehiclePos.x - lookDirX * chaseDist;
       const camZ = this.vehiclePos.z - lookDirZ * chaseDist;
       const groundY = sampleHeight(camX, camZ);
       const camY = Math.max(
-        groundY + 0.18,
-        this.vehiclePos.y + (this.isAirborneInVortex ? 0.42 : 0.26)
+        groundY + 0.45,
+        this.vehiclePos.y + (this.isAirborneInVortex ? 0.72 : 0.56)
       );
 
       outCamPos.set(camX, camY, camZ);
@@ -579,7 +579,7 @@ export class StormChaserSystem {
       } else {
         outLookTarget.set(
           this.vehiclePos.x + lookDirX * 12,
-          this.vehiclePos.y + 0.55 + 12 * Math.tan(this.lookPitchOffset),
+          this.vehiclePos.y + 0.42 + 12 * Math.tan(this.lookPitchOffset),
           this.vehiclePos.z + lookDirZ * 12
         );
       }

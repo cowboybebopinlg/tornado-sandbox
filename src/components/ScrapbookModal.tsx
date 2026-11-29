@@ -8,6 +8,7 @@
 import React from 'react';
 import { Camera, Download, Trash2, X } from 'lucide-react';
 import type { ChaserPhotoEntry } from '../types/sandbox';
+import { ConsoleHeader, SecondaryButton } from './ui/primitives';
 
 export interface ScrapbookModalProps {
   isOpen: boolean;
@@ -27,41 +28,26 @@ export const ScrapbookModal: React.FC<ScrapbookModalProps> = ({
   if (!isOpen) return null;
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/90 p-4 backdrop-blur-xl">
-      <div className="flex max-h-[88dvh] w-full max-w-4xl flex-col overflow-hidden rounded-3xl border border-white/15 bg-slate-900 shadow-2xl">
-        <div className="flex items-center justify-between border-b border-white/10 px-5 py-4">
-          <div className="flex items-center gap-2.5">
-            <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-sky-400 text-slate-950">
-              <Camera className="h-5 w-5" />
-            </div>
-            <div>
-              <h2 className="text-base font-black text-white">
-                Storm Chaser Photo Scrapbook
-              </h2>
-              <p className="text-xs text-slate-400">
-                {photos.length} {photos.length === 1 ? 'snapshot' : 'snapshots'} saved locally
-              </p>
-            </div>
-          </div>
-
-          <div className="flex items-center gap-2">
-            {photos.length > 0 && (
-              <button
-                onClick={onClearAll}
-                className="rounded-xl bg-rose-500/20 px-3 py-1.5 text-xs font-bold text-rose-300 hover:bg-rose-500/30"
-              >
-                Clear All
-              </button>
-            )}
-            <button
-              onClick={onClose}
-              className="flex h-9 w-9 items-center justify-center rounded-full bg-slate-800 text-slate-200 hover:bg-slate-700"
-              aria-label="Close Scrapbook"
-            >
-              <X className="h-4 w-4" />
-            </button>
-          </div>
-        </div>
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#070a10]/90 p-4 backdrop-blur-xl">
+      <div className="doppler-panel flex max-h-[88dvh] w-full max-w-4xl flex-col overflow-hidden rounded-xl">
+        <ConsoleHeader
+          eyebrow="Field Archive"
+          title="Storm Chaser Photo Scrapbook"
+          subtitle={`${photos.length} ${photos.length === 1 ? 'snapshot' : 'snapshots'} saved locally`}
+          accent="cyan"
+          rightSlot={
+            <>
+              {photos.length > 0 && (
+                <SecondaryButton tone="red" size="sm" onClick={onClearAll}>
+                  Clear All
+                </SecondaryButton>
+              )}
+              <SecondaryButton size="sm" onClick={onClose} aria-label="Close Scrapbook">
+                <X className="h-4 w-4" />
+              </SecondaryButton>
+            </>
+          }
+        />
 
         <div className="flex-1 overflow-y-auto p-5">
           {photos.length === 0 ? (

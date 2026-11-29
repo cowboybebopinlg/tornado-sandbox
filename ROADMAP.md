@@ -78,7 +78,7 @@ This roadmap outlines high-impact educational, gameplay, and technical enhanceme
 3. **Interactive Doppler Velocity ("Gate-to-Gate Shear") Overlay** — ✅ *Implemented (`WeatherOverlaySystem.ts`)*:
    - Red/green **NEXRAD Storm-Relative Velocity** rotation couplet mode selectable alongside reflectivity.
 4. **Storm Chaser "Mission Log" & Achievement Badges** — ✅ *Implemented (`MissionLogModal.tsx`, `App.tsx`, `TopTelemetryHud.tsx`)*:
-   - Tracks 6 kid-friendly milestones in `localStorage` (*Dorothy Probe Intercept*, *Inside the Vortex*, *Storm Photographer*, *Tornado Alley Explorer*, *Outbreak Architect*, *NWS Field Surveyor*).
+   - Tracks 12 kid-friendly milestones in `localStorage` (*Dorothy Probe Intercept*, *Inside the Vortex*, *Storm Photographer*, *Tornado Alley Explorer*, *Outbreak Architect*, *NWS Field Surveyor*, *EF5 Core Survivor*, *Off-Road Wrangler*, *Doppler Meteorologist*, *Storm Historian*, *Paparazzi Pro*, *Nocturnal Chaser*).
 5. **Code-Splitting & Bundle Size Optimization** — ✅ *Implemented (`App.tsx`)*:
    - Lazy-loaded `StormSelectorModal`, `ScrapbookModal`, and `MissionLogModal` with `React.lazy()` + `<Suspense>`.
 6. **UI/UX Simplification & Mobile Ergonomics Pass** — ✅ *Implemented (`TopTelemetryHud.tsx`, `ControlDrawer.tsx`)*:
@@ -100,4 +100,23 @@ This roadmap outlines high-impact educational, gameplay, and technical enhanceme
    - Generate PNG & adaptive Android icons (`192×192`, `512×512`), `1024×500` feature graphic, and phone/tablet screenshots.
    - Add an "About & Attribution" screen (NOAA, OSM, Esri, AWS, Kenney CC0) — ✅ *Implemented (`CreditsModal.tsx`)*, host a public Privacy Policy URL, complete Play Console Data Safety & IARC rating, and configure release `.aab` signing + Closed Testing track.
 6. **Cross-Platform Achievements (`Google Play Games` & `Apple Game Center`)** — ✅ *Hooks Ready (`PlatformAchievementsService.ts`)*:
-   - Maps all 6 Mission Log badges to `gpgs_*` (Google Play Games) and `gc_*` (future Apple Game Center) achievement IDs via a unified native bridge.
+   - Maps all 12 Mission Log badges to `gpgs_*` (Google Play Games) and `gc_*` (future Apple Game Center) achievement IDs via a unified native bridge.
+7. **NWS Doppler Design System, Chaser UX & Engine Lifecycle** — ✅ *Implemented (`primitives.tsx`, `index.css`, `StormChaserSystem.ts`, `RoadNetworkSystem.ts`, `App.tsx`)*:
+   - Replaced generic card/button styling with the **NWS Doppler / Tactical Storm Command** design system (`PrimaryButton`, `SecondaryButton`, `TertiaryButton`, `ConsoleHeader`, `ConsoleDrawer`, `ConsoleFooter`).
+   - Fixed dash-view interior washout (`cabLight` scaling + matte interior roughness), pulled back and raised the default 3rd-person chase camera, added separate `BRK` / `GAS` pedals, and reduced storm/vehicle speed timings by 50%.
+   - Anchored 3D road shoulders to terrain with sloped embankment skirts (`RoadNetworkSystem.ts`).
+   - Unloaded `SceneManager` WebGL resources and suspended `StormAudioService` whenever leaving the 3D map screen.
+
+---
+
+## Phase 8: High-Priority Engineering & Gameplay Improvements *(Next)*
+1. **Bundle Code-Splitting & Lint Cleanup**:
+   - Dynamic-import `SceneManager` so Three.js & engine systems only load when launching the 3D map, and resolve `App.tsx` React hook warnings.
+2. **Persistent Settings & Launch Defaults**:
+   - Persist `AppSettingsModal` preferences (`mapStyle`, `forwardSpeed`, `timeOfDay`, `show3DRoads`, `useRealElevation`, `showConeLifespanSwath`, `isMuted`) in `localStorage` and seed `StormSelectorModal` defaults from them.
+3. **Storm Chaser Bearing Compass & Minimap Cue**:
+   - Add a live tornado bearing indicator (`N / NE / E...` + relative arrow) to the Storm Chaser HUD for easier intercept navigation.
+4. **End-of-Track Storm Summary & RFD Crosswind Buffeting**:
+   - Show a post-track damage/telemetry summary card when a historical tornado completes, and add subtle RFD gust-front crosswind pull while driving.
+5. **IAP Gate Wiring & Automated Tests**:
+   - Wire `EntitlementService` + `ProUnlockModal` to Pro storms/modes, and add `vitest` unit tests for geo-projection, entitlements, and achievements.

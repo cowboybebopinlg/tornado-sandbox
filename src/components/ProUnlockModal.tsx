@@ -6,8 +6,9 @@
  */
 
 import React, { useState } from 'react';
-import { CheckCircle2, Lock, ShieldCheck, Sparkles, X } from 'lucide-react';
+import { CheckCircle2, Lock, ShieldCheck, X } from 'lucide-react';
 import { EntitlementService } from '../services/EntitlementService';
+import { ConsoleHeader, SecondaryButton } from './ui/primitives';
 
 export interface ProUnlockModalProps {
   isOpen: boolean;
@@ -44,33 +45,22 @@ export const ProUnlockModal: React.FC<ProUnlockModalProps> = ({
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/90 p-4 backdrop-blur-xl">
-      <div className="w-full max-w-md overflow-hidden rounded-3xl border border-amber-400/35 bg-slate-900 shadow-2xl">
-        <div className="flex items-center justify-between border-b border-white/10 px-5 py-4">
-          <div className="flex items-center gap-2">
-            <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-amber-400 text-slate-950">
-              <Sparkles className="h-5 w-5" />
-            </div>
-            <div>
-              <h2 className="text-base font-black text-white">
-                Unlock Full Storm Archive
-              </h2>
-              <p className="text-[11px] text-slate-400">
-                One-time family purchase • No ads • No subscriptions
-              </p>
-            </div>
-          </div>
-          <button
-            onClick={onClose}
-            className="flex h-8 w-8 items-center justify-center rounded-full bg-slate-800 text-slate-300 hover:bg-slate-700"
-            aria-label="Close"
-          >
-            <X className="h-4 w-4" />
-          </button>
-        </div>
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#070a10]/90 p-4 backdrop-blur-xl">
+      <div className="doppler-panel w-full max-w-md overflow-hidden rounded-xl border-amber-500/40">
+        <ConsoleHeader
+          eyebrow="Family Archive Pass"
+          title="Unlock Full Storm Archive"
+          subtitle="One-time purchase • No ads • No subscriptions"
+          accent="amber"
+          rightSlot={
+            <SecondaryButton size="sm" onClick={onClose} aria-label="Close">
+              <X className="h-4 w-4" />
+            </SecondaryButton>
+          }
+        />
 
         <div className="space-y-4 p-5 text-xs">
-          <div className="space-y-2 rounded-2xl border border-white/10 bg-slate-950/70 p-3.5 text-slate-200">
+          <div className="space-y-2 rounded-lg border border-slate-700/60 bg-[#070a10]/80 p-3.5 text-slate-200">
             <div className="flex items-center gap-2">
               <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-400" />
               <span>All 15 Historical NOAA Tornadoes & Dossiers</span>

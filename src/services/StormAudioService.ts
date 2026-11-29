@@ -55,6 +55,21 @@ export class StormAudioService {
     }
   }
 
+  public suspend(): void {
+    if (!this.ctx || !this.initialized) return;
+    const now = this.ctx.currentTime;
+    this.windGain?.gain.setTargetAtTime(0, now, 0.04);
+    this.howlGain?.gain.setTargetAtTime(0, now, 0.04);
+    this.subRumbleGain?.gain.setTargetAtTime(0, now, 0.04);
+    this.engineGain?.gain.setTargetAtTime(0, now, 0.04);
+    this.skidGain?.gain.setTargetAtTime(0, now, 0.04);
+    this.sirenGain?.gain.setTargetAtTime(0, now, 0.04);
+    this.lastDestroyedCount = 0;
+    if (this.ctx.state === 'running') {
+      void this.ctx.suspend();
+    }
+  }
+
   public unlock(): void {
     if (typeof window === 'undefined') return;
     const AudioCtx =
@@ -239,6 +254,17 @@ export class StormAudioService {
   public updateTelemetry(telemetry: LiveTelemetry, isPlaying: boolean): void {
     if (!this.ctx || !this.initialized || this.muted) return;
     const now = this.ctx.currentTime;
+
+    if (!isPlaying) {
+      this.windGain?.gain.setTargetAtTime(0, now, 0.06);
+      this.howlGain?.gain.setTargetAtTime(0, now, 0.06);
+      this.subRumbleGain?.gain.setTargetAtTime(0, now, 0.06);
+      this.engineGain?.gain.setTargetAtTime(0, now, 0.06);
+      this.skidGain?.gain.setTargetAtTime(0, now, 0.06);
+      this.sirenGain?.gain.setTargetAtTime(0, now, 0.06);
+      this.lastDestroyedCount = telemetry.destroyedCount;
+      return;
+    }
 
     if (this.stormPanner) {
       this.stormPanner.pan.setTargetAtTime(

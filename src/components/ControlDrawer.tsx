@@ -497,8 +497,8 @@ export const ControlDrawer: React.FC<Props> = ({
               )
             )}
 
-            {/* Compact Dual-Thumbstick Driving Controller */}
-            <div className="pointer-events-auto flex w-full max-w-xl items-center justify-between gap-2 rounded-3xl border border-white/15 bg-slate-950/88 px-4 py-2.5 shadow-2xl backdrop-blur-2xl">
+            {/* Compact Steering Thumbstick + Separate Brake/Gas Pedals */}
+            <div className="pointer-events-auto doppler-drawer flex w-full max-w-xl items-center justify-between gap-2 rounded-xl px-4 py-2.5">
               {/* LEFT THUMBSTICK: Proportional Steering */}
               <VirtualThumbstick
                 axis="x"
@@ -546,13 +546,45 @@ export const ControlDrawer: React.FC<Props> = ({
                 </div>
               </div>
 
-              {/* RIGHT THUMBSTICK: Proportional Gas / Brake */}
-              <VirtualThumbstick
-                axis="y"
-                label="Gas / Brake"
-                accentColor="emerald"
-                onChange={(_x, y) => onChaserThrottle(y)}
-              />
+              {/* RIGHT PEDALS: Separate Brake / Reverse & Gas Buttons */}
+              <div className="flex items-center gap-2 select-none touch-none">
+                <button
+                  type="button"
+                  onPointerDown={(e) => {
+                    e.currentTarget.setPointerCapture(e.pointerId);
+                    onChaserThrottle(-1);
+                  }}
+                  onPointerUp={() => onChaserThrottle(0)}
+                  onPointerCancel={() => onChaserThrottle(0)}
+                  className="flex h-20 w-16 flex-col items-center justify-center gap-1 rounded-lg border border-red-500/60 bg-red-950/75 text-red-200 shadow-inner transition active:scale-95 active:bg-red-600 active:text-white"
+                  aria-label="Brake or Reverse"
+                >
+                  <span className="font-mono text-xs font-black tracking-wider">
+                    BRK
+                  </span>
+                  <span className="text-[9px] font-bold uppercase tracking-widest text-red-300/90">
+                    Rev
+                  </span>
+                </button>
+                <button
+                  type="button"
+                  onPointerDown={(e) => {
+                    e.currentTarget.setPointerCapture(e.pointerId);
+                    onChaserThrottle(1);
+                  }}
+                  onPointerUp={() => onChaserThrottle(0)}
+                  onPointerCancel={() => onChaserThrottle(0)}
+                  className="flex h-20 w-16 flex-col items-center justify-center gap-1 rounded-lg border border-emerald-400/70 bg-emerald-950/80 text-emerald-200 shadow-[0_0_16px_rgba(16,185,129,0.2)] transition active:scale-95 active:bg-emerald-500 active:text-slate-950"
+                  aria-label="Gas Throttle"
+                >
+                  <span className="font-mono text-xs font-black tracking-wider">
+                    GAS
+                  </span>
+                  <span className="text-[9px] font-bold uppercase tracking-widest text-emerald-300/90">
+                    Drive
+                  </span>
+                </button>
+              </div>
             </div>
           </div>
         </>
@@ -565,7 +597,7 @@ export const ControlDrawer: React.FC<Props> = ({
         <div className="pointer-events-none fixed inset-x-0 bottom-0 z-30 flex flex-col items-center p-2.5 sm:p-4">
           {/* On-Demand Learning / Lab / Map Layers Bottom Sheet */}
           {openPanel !== 'none' && (
-            <div className="pointer-events-auto mb-2.5 max-h-[48dvh] w-full max-w-xl overflow-y-auto rounded-3xl border border-white/15 bg-slate-900/95 p-4 shadow-2xl backdrop-blur-2xl">
+            <div className="pointer-events-auto doppler-panel doppler-scrollbar mb-2.5 max-h-[48dvh] w-full max-w-xl overflow-y-auto rounded-xl p-4">
               <div className="mb-3 flex items-center justify-between border-b border-white/10 pb-2">
                 <span className="text-xs font-black uppercase tracking-wider text-sky-300">
                   {openPanel === 'learn' &&
@@ -935,7 +967,7 @@ export const ControlDrawer: React.FC<Props> = ({
           )}
 
           {/* SLIM PERMANENT BOTTOM DOCK: Playback Scrubber + 5 Ergonomic Mobile Destinations */}
-          <div className="pointer-events-auto flex w-full max-w-xl flex-col gap-2 rounded-3xl border border-white/15 bg-slate-900/92 px-3.5 py-2.5 shadow-2xl backdrop-blur-2xl">
+          <div className="pointer-events-auto doppler-drawer flex w-full max-w-xl flex-col gap-2 rounded-xl px-3.5 py-2.5">
             <div className="flex items-center gap-2.5">
               {!isSandbox ? (
                 <>
@@ -1053,17 +1085,17 @@ const DockButton: React.FC<{
 }> = ({ icon: Icon, label, active, highlight, onClick }) => (
   <button
     onClick={onClick}
-    className={`flex min-h-[44px] flex-col items-center justify-center gap-0.5 rounded-2xl py-1.5 transition active:scale-95 ${
+    className={`flex min-h-[44px] flex-col items-center justify-center gap-0.5 rounded-lg py-1.5 transition active:scale-95 ${
       active
         ? highlight
-          ? 'bg-amber-400 text-slate-950 shadow'
-          : 'bg-sky-400 text-slate-950 shadow'
+          ? 'border border-amber-300/70 bg-amber-500 text-slate-950 shadow-[0_0_12px_rgba(245,158,11,0.3)]'
+          : 'border border-sky-300/70 bg-sky-500 text-slate-950 shadow-[0_0_12px_rgba(14,165,233,0.3)]'
         : highlight
-        ? 'bg-amber-500/15 text-amber-300 ring-1 ring-amber-400/30 hover:bg-amber-500/25'
-        : 'text-slate-300 hover:bg-slate-800/80'
+        ? 'border border-amber-500/35 bg-amber-500/12 text-amber-300 hover:bg-amber-500/20'
+        : 'border border-transparent text-slate-300 hover:border-slate-700/70 hover:bg-slate-800/70'
     }`}
   >
     <Icon className="h-4 w-4" />
-    <span className="text-[10px] font-extrabold tracking-tight">{label}</span>
+    <span className="text-[10px] font-bold uppercase tracking-wider">{label}</span>
   </button>
 );

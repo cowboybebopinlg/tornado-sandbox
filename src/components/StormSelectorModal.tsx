@@ -178,12 +178,12 @@ export const StormSelectorModal: React.FC<StormSelectorModalProps> = ({
 
   return (
     <div
-      className={`fixed inset-0 z-50 flex flex-col text-slate-100 ${
-        canDismiss ? 'bg-slate-950/95 backdrop-blur-xl' : 'bg-slate-950'
+      className={`doppler-grid-bg fixed inset-0 z-50 flex flex-col text-slate-100 ${
+        canDismiss ? 'bg-[#070a10]/95 backdrop-blur-xl' : 'bg-[#070a10]'
       }`}
     >
-      {/* CLEAN HEADER BAR (No Top Filter Clutter) */}
-      <div className="flex items-center justify-between gap-2 border-b border-white/10 bg-slate-950/90 px-4 py-3 sm:px-6">
+      {/* CLEAN HEADER BAR (NWS Doppler Tactical Header) */}
+      <div className="doppler-header flex items-center justify-between gap-2 px-4 py-3 sm:px-6">
         <div className="flex items-center gap-3">
           {viewStage !== 'turnstile' ? (
             <button
@@ -191,19 +191,24 @@ export const StormSelectorModal: React.FC<StormSelectorModalProps> = ({
                 setCustomStormOverride(null);
                 setViewStage('turnstile');
               }}
-              className="flex items-center gap-2 whitespace-nowrap rounded-xl bg-slate-800 px-3.5 py-2 text-xs font-black text-sky-300 hover:bg-slate-700 active:scale-95"
+              className="flex h-9 items-center gap-2 whitespace-nowrap rounded-md border border-slate-600/80 bg-[#131b2b] px-3.5 text-xs font-bold uppercase tracking-wider text-sky-300 hover:border-sky-400/70 hover:bg-[#192338] active:scale-95"
             >
               <ArrowLeft className="h-4 w-4 shrink-0" />
               <span>Turnstile</span>
             </button>
           ) : (
             <div className="flex items-center gap-2.5">
-              <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-gradient-to-br from-sky-400 to-blue-600 text-slate-950 shadow-lg">
+              <div className="flex h-9 w-9 items-center justify-center rounded-md border border-sky-400/60 bg-sky-500/20 text-sky-300">
                 <Wind className="h-5 w-5" />
               </div>
-              <h1 className="text-base font-black tracking-tight text-white sm:text-lg">
-                TORNADO ALLEY 3D
-              </h1>
+              <div>
+                <div className="font-mono text-[9px] font-bold uppercase tracking-[0.16em] text-sky-400">
+                  NWS Doppler Archive
+                </div>
+                <h1 className="text-base font-extrabold tracking-tight text-white sm:text-lg">
+                  TORNADO ALLEY 3D
+                </h1>
+              </div>
             </div>
           )}
         </div>
@@ -290,7 +295,7 @@ export const StormSelectorModal: React.FC<StormSelectorModalProps> = ({
                           zIndex,
                           opacity,
                         }}
-                        className={`absolute flex h-[380px] w-[285px] cursor-pointer flex-col items-center justify-between overflow-hidden rounded-3xl border p-6 text-center transition-all duration-300 sm:h-[425px] sm:w-[340px] ${
+                        className={`absolute flex h-[380px] w-[285px] cursor-pointer flex-col items-center justify-between overflow-hidden rounded-xl border p-6 text-center transition-all duration-300 sm:h-[425px] sm:w-[340px] ${
                           isCenter
                             ? isCustom
                               ? 'border-emerald-400 bg-slate-900 shadow-[0_0_50px_rgba(52,211,153,0.3)] ring-2 ring-emerald-400'
@@ -368,7 +373,7 @@ export const StormSelectorModal: React.FC<StormSelectorModalProps> = ({
                         zIndex,
                         opacity,
                       }}
-                      className={`group absolute flex h-[380px] w-[285px] cursor-pointer flex-col justify-between overflow-hidden rounded-3xl border p-4 text-left transition-all duration-300 sm:h-[425px] sm:w-[340px] sm:p-5 ${
+                      className={`group absolute flex h-[380px] w-[285px] cursor-pointer flex-col justify-between overflow-hidden rounded-xl border p-4 text-left transition-all duration-300 sm:h-[425px] sm:w-[340px] sm:p-5 ${
                         isCenter
                           ? 'border-sky-400 bg-slate-900 shadow-[0_0_50px_rgba(56,189,248,0.35)] ring-2 ring-sky-400'
                           : 'border-white/15 bg-slate-900/90 hover:border-white/40'
@@ -540,7 +545,7 @@ export const StormSelectorModal: React.FC<StormSelectorModalProps> = ({
             />
           </div>
 
-          <div className="flex flex-col justify-between rounded-3xl border border-sky-400/30 bg-slate-900 p-5 shadow-2xl lg:col-span-5">
+          <div className="doppler-panel flex flex-col justify-between rounded-xl border-sky-400/30 p-5 lg:col-span-5">
             <div className="space-y-4">
               {/* Primary 1-Tap Launch CTAs */}
               <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 lg:grid-cols-1">

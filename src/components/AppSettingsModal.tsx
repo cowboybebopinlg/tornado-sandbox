@@ -6,6 +6,7 @@ import React from 'react';
 import { Volume2, VolumeX, X } from 'lucide-react';
 import { ConsoleHeader, SecondaryButton } from './ui/primitives';
 import type {
+  GraphicsQuality,
   MapBasemapStyle,
   TerrainSettings,
   WeatherSettings,
@@ -157,6 +158,36 @@ export const AppSettingsModal: React.FC<AppSettingsModalProps> = ({
                   }`}
                 >
                   {spd}x
+                </button>
+              ))}
+            </div>
+          </div>
+
+          {/* Mobile GPU / Render Quality */}
+          <div>
+            <div className="mb-1.5 font-extrabold uppercase tracking-wider text-slate-300">
+              3D Render Quality (Battery & GPU)
+            </div>
+            <div className="grid grid-cols-3 gap-1.5">
+              {(
+                [
+                  { id: 'low', label: 'Low (1x)' },
+                  { id: 'medium', label: 'Med (1.5x)' },
+                  { id: 'high', label: 'High (2x)' },
+                ] as { id: GraphicsQuality; label: string }[]
+              ).map((q) => (
+                <button
+                  key={q.id}
+                  onClick={() =>
+                    onChangeTerrain({ ...terrain, graphicsQuality: q.id })
+                  }
+                  className={`rounded-xl border py-2 font-black transition ${
+                    (terrain.graphicsQuality ?? 'high') === q.id
+                      ? 'border-sky-300 bg-sky-400 text-slate-950'
+                      : 'border-white/10 bg-slate-800 text-slate-300'
+                  }`}
+                >
+                  {q.label}
                 </button>
               ))}
             </div>

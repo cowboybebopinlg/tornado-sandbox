@@ -16,6 +16,8 @@ export type MapBasemapStyle =
   | 'esri-satellite'
   | 'biome-procedural';
 
+export type GraphicsQuality = 'low' | 'medium' | 'high';
+
 /**
  * Scientific meteorological overlays rendered inside the 3D scene:
  * - `'none'`: Clean 3D terrain & map view
@@ -232,6 +234,8 @@ export interface TerrainSettings {
   useRealElevation: boolean;
   /** Renders the 3D historical cone width envelope ribbon along the entire track from birth to rope-out. */
   showConeLifespanSwath: boolean;
+  /** Optional rendering resolution preset for mobile GPU thermal/battery tuning. */
+  graphicsQuality?: GraphicsQuality;
 }
 
 /**

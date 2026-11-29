@@ -19,6 +19,7 @@ import type {
   ChaserCameraView,
   ChaserPhotoEntry,
   DamageSurveyReport,
+  GraphicsQuality,
   HistoricalTornado,
   LiveTelemetry,
   RealElevationGrid,
@@ -159,9 +160,19 @@ export class SceneManager {
       antialias: true,
       powerPreference: 'high-performance',
     });
-    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    this.setGraphicsQuality(this.terrain.graphicsQuality ?? 'high');
     this.renderer.setSize(width, height);
     this.renderer.domElement.style.touchAction = 'none';
+    this.renderer.domElement.addEventListener(
+      'webglcontextlost',
+      this.handleContextLost,
+      false
+    );
+    this.renderer.domElement.addEventListener(
+      'webglcontextrestored',
+      this.handleContextRestored,
+      false
+    );
     container.appendChild(this.renderer.domElement);
 
     // Touch-friendly OrbitControls
@@ -695,6 +706,7 @@ export class SceneManager {
       this.terrain.useRealElevation !== settings.useRealElevation;
 
     this.terrain = { ...settings };
+    this.setGraphicsQuality(settings.graphicsQuality ?? 'high');
     this.roadSystem.setVisible(settings.show3DRoads);
     this.labelSystem.setVisible(settings.show3DRoads);
     this.coneLifespanSystem.setVisible(settings.showConeLifespanSwath);
@@ -1266,7 +1278,36 @@ export class SceneManager {
     }
   }
 
+  private isPaused = false;
+
+  private handleContextLost = (e: Event) => {
+    e.preventDefault();
+    this.setPaused(true);
+  };
+
+  private handleContextRestored = () => {
+    this.setPaused(false);
+  };
+
+  public setGraphicsQuality(quality: GraphicsQuality) {
+    const dpr = typeof window !== 'undefined' ? window.devicePixelRatio || 1 : 1;
+    const cap = quality === 'low' ? 1 : quality === 'medium' ? 1.5 : 2;
+    this.renderer.setPixelRatio(Math.min(dpr, cap));
+  }
+
+  public setPaused(paused: boolean) {
+    if (this.isDisposed || this.isPaused === paused) return;
+    this.isPaused = paused;
+    if (paused) {
+      cancelAnimationFrame(this.animFrameId);
+    } else {
+      this.clock.getDelta();
+      this.animate();
+    }
+  }
+
   private animate = () => {
+    if (this.isPaused || this.isDisposed) return;
     this.animFrameId = requestAnimationFrame(this.animate);
     const dt = Math.min(this.clock.getDelta(), 0.05);
     const elapsed = this.clock.getElapsedTime();
@@ -1283,6 +1324,14 @@ export class SceneManager {
   public dispose() {
     this.isDisposed = true;
     cancelAnimationFrame(this.animFrameId);
+    this.renderer.domElement.removeEventListener(
+      'webglcontextlost',
+      this.handleContextLost
+    );
+    this.renderer.domElement.removeEventListener(
+      'webglcontextrestored',
+      this.handleContextRestored
+    );
     window.removeEventListener('keydown', this.handleKeyDown);
     window.removeEventListener('keyup', this.handleKeyUp);
     window.removeEventListener('resize', this.handleResize);

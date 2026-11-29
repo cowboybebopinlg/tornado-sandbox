@@ -2,6 +2,15 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { GeoProjection } from '../src/services/GeoProjection.ts';
 import { HISTORICAL_TORNADOES } from '../src/data/historicalTornadoes.ts';
+import {
+  EntitlementService,
+  FREE_STORM_IDS,
+  PRO_PRODUCT_ID,
+} from '../src/services/EntitlementService.ts';
+import {
+  PLATFORM_ACHIEVEMENTS,
+  PlatformAchievementsService,
+} from '../src/services/PlatformAchievementsService.ts';
 
 test('GeoProjection projects center and offset coordinates accurately', () => {
   const storm = HISTORICAL_TORNADOES[0];
@@ -39,4 +48,28 @@ test('All 15 historical tornadoes have valid paths and EF ratings', () => {
     assert.ok(storm.path.length >= 2, `${storm.id} should have >= 2 waypoints`);
     assert.ok(storm.maxWindMph > 65);
   }
+});
+
+test('EntitlementService defines 5 free storms and valid Pro product ID', () => {
+  assert.equal(PRO_PRODUCT_ID, 'pro_storm_archive');
+  assert.equal(FREE_STORM_IDS.size, 5);
+  for (const freeId of FREE_STORM_IDS) {
+    assert.ok(
+      HISTORICAL_TORNADOES.some((s) => s.id === freeId),
+      `Free storm ${freeId} must exist in HISTORICAL_TORNADOES`
+    );
+  }
+  assert.equal(EntitlementService.isPaywallEnforced(), false);
+  assert.equal(EntitlementService.isProUnlocked(), true);
+});
+
+test('PlatformAchievementsService maps all 12 badges to Google Play & Apple IDs', async () => {
+  const entries = Object.values(PLATFORM_ACHIEVEMENTS);
+  assert.equal(entries.length, 12);
+  for (const entry of entries) {
+    assert.ok(entry.googlePlayId.startsWith('gpgs_'));
+    assert.ok(entry.appleGameCenterId.startsWith('gc_'));
+  }
+  // Safe no-op on web/Node without Capacitor
+  assert.equal(await PlatformAchievementsService.showNativeAchievements(), false);
 });

@@ -89,6 +89,10 @@ export const StormDossierCard: React.FC<StormDossierCardProps> = ({
           <img
             src={media.heroImageUrl}
             alt={storm.name}
+            loading="lazy"
+            onError={(e) => {
+              e.currentTarget.style.display = 'none';
+            }}
             className="h-full w-full object-cover opacity-85"
           />
           <div className="absolute inset-0 bg-gradient-to-t from-slate-900 via-slate-900/40 to-transparent" />

@@ -252,14 +252,97 @@ export function App() {
     audioRef.current = audio;
     const gyro = new GyroOrientationService();
     gyroRef.current = gyro;
+    void EntitlementService.syncWithStore();
+
+    const handleVisibility = () => {
+      if (document.hidden) {
+        engineRef.current?.setPaused(true);
+        audioRef.current?.suspend();
+      } else {
+        engineRef.current?.setPaused(false);
+      }
+    };
+
+    const handlePageHide = () => {
+      engineRef.current?.setPaused(true);
+      audioRef.current?.suspend();
+    };
+
+    document.addEventListener('visibilitychange', handleVisibility);
+    window.addEventListener('pagehide', handlePageHide);
 
     return () => {
+      document.removeEventListener('visibilitychange', handleVisibility);
+      window.removeEventListener('pagehide', handlePageHide);
       audio.dispose();
       audioRef.current = null;
       gyro.stop();
       gyroRef.current = null;
     };
   }, []);
+
+  // Android hardware Back button handling (Capacitor / Cordova WebView)
+  useEffect(() => {
+    const handleBackAction = () => {
+      if (isProUnlockOpen) return setIsProUnlockOpen(false);
+      if (isSettingsOpen) return setIsSettingsOpen(false);
+      if (isCreditsOpen) return setIsCreditsOpen(false);
+      if (isScrapbookOpen) return setIsScrapbookOpen(false);
+      if (isMissionsOpen) return setIsMissionsOpen(false);
+      if (isStormDetailsOpen) return setIsStormDetailsOpen(false);
+      if (isSummaryOpen) return setIsSummaryOpen(false);
+      if (isMenuOpen) return setIsMenuOpen(false);
+      if (!isSelectorOpen) {
+        setIsSelectorOpen(true);
+      }
+    };
+
+    const onBackEvent = (e: Event) => {
+      e.preventDefault();
+      handleBackAction();
+    };
+    document.addEventListener('backbutton', onBackEvent);
+
+    const win = window as unknown as {
+      Capacitor?: {
+        Plugins?: {
+          App?: {
+            addListener?: (
+              event: string,
+              cb: () => void
+            ) => Promise<{ remove: () => void }> | { remove: () => void };
+          };
+        };
+      };
+    };
+    let capHandle: { remove: () => void } | null = null;
+    const maybePromise = win.Capacitor?.Plugins?.App?.addListener?.(
+      'backButton',
+      handleBackAction
+    );
+    if (maybePromise && 'then' in maybePromise) {
+      void maybePromise.then((h) => {
+        capHandle = h;
+      });
+    } else if (maybePromise) {
+      capHandle = maybePromise;
+    }
+
+    return () => {
+      document.removeEventListener('backbutton', onBackEvent);
+      capHandle?.remove();
+    };
+  }, [
+    isProUnlockOpen,
+    isSettingsOpen,
+    isCreditsOpen,
+    isScrapbookOpen,
+    isMissionsOpen,
+    isStormDetailsOpen,
+    isSummaryOpen,
+    isMenuOpen,
+    isSelectorOpen,
+  ]);
 
   const handleEnableGyro = useCallback(async (enable: boolean) => {
     if (!enable) {

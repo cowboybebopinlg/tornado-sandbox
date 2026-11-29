@@ -435,6 +435,10 @@ export const StormSelectorModal: React.FC<StormSelectorModalProps> = ({
                           src={cardMapUrl}
                           alt={storm.name}
                           crossOrigin="anonymous"
+                          loading="lazy"
+                          onError={(e) => {
+                            e.currentTarget.style.display = 'none';
+                          }}
                           className="h-full w-full object-cover opacity-80 transition group-hover:scale-105"
                         />
                         <svg

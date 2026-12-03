@@ -130,6 +130,10 @@ export class StormSkySystem {
     scene.add(this.skyMesh);
   }
 
+  public setVisible(visible: boolean) {
+    this.skyMesh.visible = visible;
+  }
+
   public update(
     elapsed: number,
     centerPos: THREE.Vector3,

@@ -1,0 +1,8 @@
+{
+  "appId": "com.emstudios.tornadoalley",
+  "appName": "Tornado Alley 3D",
+  "webDir": "dist",
+  "android": {
+    "allowMixedContent": false
+  }
+}

@@ -13,6 +13,7 @@
 import React from 'react';
 import {
   Award,
+  Box,
   Camera,
   Crosshair,
   Globe,
@@ -23,6 +24,7 @@ import {
   VolumeX,
 } from 'lucide-react';
 import { EF_SCALE_GUIDE } from '../data/historicalTornadoes';
+import type { XrStatus } from '../engine/SceneManager';
 import type {
   HistoricalTornado,
   LiveTelemetry,
@@ -49,6 +51,11 @@ export interface TopTelemetryHudProps {
   onCycleMapStyle: () => void;
   onCycleOverlay: () => void;
   onResetTown: () => void;
+  xrStatus: XrStatus;
+  onToggleXrTabletop: () => void;
+  onPlaceXrTabletop: () => void;
+  onRepositionXrTabletop: () => void;
+  onExitXr: () => void;
 }
 
 export const TopTelemetryHud: React.FC<TopTelemetryHudProps> = ({
@@ -68,6 +75,11 @@ export const TopTelemetryHud: React.FC<TopTelemetryHudProps> = ({
   onRecenterCamera,
   onCycleMapStyle,
   onResetTown,
+  xrStatus,
+  onToggleXrTabletop,
+  onPlaceXrTabletop,
+  onRepositionXrTabletop,
+  onExitXr,
 }) => {
   if (isChaserMode) return null;
 
@@ -190,7 +202,56 @@ export const TopTelemetryHud: React.FC<TopTelemetryHudProps> = ({
           <RotateCcw className="h-4 w-4" />
           <span className="text-[7px] font-black uppercase">Reset</span>
         </button>
+
+        <button
+          onClick={onToggleXrTabletop}
+          title={
+            xrStatus.activeMode === 'tabletop'
+              ? 'Exit AR Tabletop'
+              : 'Launch AR Tabletop (Horizontal Plane)'
+          }
+          className={`pointer-events-auto flex h-10 w-10 flex-col items-center justify-center rounded-2xl border shadow-xl backdrop-blur-xl transition active:scale-90 ${
+            xrStatus.activeMode === 'tabletop'
+              ? 'border-cyan-400 bg-cyan-500/30 text-cyan-200'
+              : 'border-white/15 bg-slate-900/88 text-cyan-300 hover:bg-slate-800'
+          }`}
+        >
+          <Box className="h-4 w-4" />
+          <span className="text-[7px] font-black uppercase">AR</span>
+        </button>
       </aside>
+
+      {/* AR Tabletop Placement / Reposition Controls */}
+      {xrStatus.activeMode === 'tabletop' && (
+        <div className="pointer-events-auto fixed top-16 left-1/2 z-30 flex -translate-x-1/2 items-center gap-2 rounded-full border border-cyan-400/50 bg-slate-950/88 px-3.5 py-2 text-[11px] font-black text-white shadow-2xl backdrop-blur-xl">
+          <span className="text-cyan-300">
+            {xrStatus.isPlaced
+              ? 'AR Active • Drag/Pinch'
+              : 'Point at flat table/floor & tap Place'}
+          </span>
+          {!xrStatus.isPlaced ? (
+            <button
+              onClick={onPlaceXrTabletop}
+              className="rounded-full bg-emerald-400 px-2.5 py-1 text-[10px] font-black text-slate-950 active:scale-95"
+            >
+              Place
+            </button>
+          ) : (
+            <button
+              onClick={onRepositionXrTabletop}
+              className="rounded-full bg-slate-800 px-2.5 py-1 text-[10px] font-black text-cyan-200 active:scale-95"
+            >
+              Re-Anchor
+            </button>
+          )}
+          <button
+            onClick={onExitXr}
+            className="rounded-full bg-rose-500/20 px-2.5 py-1 text-[10px] font-black text-rose-300 active:scale-95"
+          >
+            Exit AR
+          </button>
+        </div>
+      )}
     </>
   );
 };

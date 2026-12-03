@@ -85,6 +85,12 @@ const ProUnlockModalContent: React.FC<Omit<ProUnlockModalProps, 'isOpen'>> = ({
     }
   };
 
+  const handleSimulateTestUnlock = () => {
+    EntitlementService.setProUnlocked(true);
+    onUnlocked();
+    onClose();
+  };
+
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#070a10]/90 p-4 backdrop-blur-xl">
       <div className="doppler-panel w-full max-w-md overflow-hidden rounded-xl border-amber-500/40">
@@ -180,6 +186,14 @@ const ProUnlockModalContent: React.FC<Omit<ProUnlockModalProps, 'isOpen'>> = ({
                 <p className="text-center text-[11px] font-semibold text-amber-300">
                   {billingMessage}
                 </p>
+              )}
+              {EntitlementService.isTestPurchaseAllowed() && (
+                <button
+                  onClick={handleSimulateTestUnlock}
+                  className="w-full rounded-xl border border-emerald-400/40 bg-emerald-950/50 py-2 text-[11px] font-extrabold text-emerald-300 hover:bg-emerald-900/60"
+                >
+                  🧪 Pre-Launch Test: Simulate Pro Unlock
+                </button>
               )}
             </div>
           )}

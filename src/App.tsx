@@ -6,7 +6,7 @@ import { Suspense, lazy, useCallback, useEffect, useRef, useState } from 'react'
 import { ControlDrawer } from './components/ControlDrawer';
 import { StormSelectorModal } from './components/StormSelectorModal';
 import { HISTORICAL_TORNADOES } from './data/historicalTornadoes';
-import type { SceneManager } from './engine/SceneManager';
+import type { SceneManager, XrStatus } from './engine/SceneManager';
 import { EntitlementService } from './services/EntitlementService';
 import { GyroOrientationService } from './services/GyroOrientationService';
 import { PlatformAchievementsService } from './services/PlatformAchievementsService';
@@ -156,6 +156,11 @@ export function App() {
   const [isMuted, setIsMuted] = useState(() => Boolean(loadSavedSettings().isMuted));
   const [gyroEnabled, setGyroEnabled] = useState(false);
   const [firstPersonZoom, setFirstPersonZoom] = useState<1 | 3 | 6>(1);
+  const [xrStatus, setXrStatus] = useState<XrStatus>({
+    supported: false,
+    activeMode: 'none',
+    isPlaced: false,
+  });
   const [photos, setPhotos] = useState<ChaserPhotoEntry[]>(loadSavedPhotos);
   const [photoToast, setPhotoToast] = useState<string | null>(null);
   const [hasLaunchedOnce, setHasLaunchedOnce] = useState(false);
@@ -456,6 +461,13 @@ export function App() {
         setSurveyReport(report);
         unlockMission('nws-surveyor');
       });
+      engine.setOnXrStatus((status) => {
+        setXrStatus(status);
+        if (status.error) {
+          setPhotoToast(status.error);
+          window.setTimeout(() => setPhotoToast(null), 3200);
+        }
+      });
 
       const targetTornado = activeConfig?.tornado ?? selectedTornado;
       const targetOverlay = activeConfig?.overlayMode ?? overlayMode;
@@ -691,6 +703,24 @@ export function App() {
     audioRef.current?.triggerProbeDeploy();
   };
 
+  const handleToggleXrTabletop = async () => {
+    if (!engineRef.current) return;
+    if (xrStatus.activeMode === 'tabletop') {
+      await engineRef.current.exitXrMode();
+    } else {
+      await engineRef.current.enterXrMode('tabletop');
+    }
+  };
+
+  const handleToggleXrLifeSize = async () => {
+    if (!engineRef.current) return;
+    if (xrStatus.activeMode === 'life-size') {
+      await engineRef.current.exitXrMode();
+    } else {
+      await engineRef.current.enterXrMode('life-size');
+    }
+  };
+
   const handleSnapPhoto = () => {
     audioRef.current?.unlock();
     const entry = engineRef.current?.captureWindshieldPhoto(telemetry);
@@ -708,7 +738,9 @@ export function App() {
 
   return (
     <div
-      className="relative h-full w-full overflow-hidden bg-[#070a10]"
+      className={`relative h-full w-full overflow-hidden ${
+        xrStatus.activeMode !== 'none' ? 'bg-transparent' : 'bg-[#070a10]'
+      }`}
       onPointerDown={() => {
         if (!isSelectorOpen) {
           audioRef.current?.unlock();
@@ -881,6 +913,12 @@ export function App() {
           onOpenMissions={() => setIsMissionsOpen(true)}
           onDeployProbe={handleDeployProbe}
           onSnapPhoto={handleSnapPhoto}
+          xrStatus={xrStatus}
+          onToggleXrTabletop={() => void handleToggleXrTabletop()}
+          onPlaceXrTabletop={() => engineRef.current?.placeTabletopAtReticle()}
+          onRepositionXrTabletop={() => engineRef.current?.repositionXrTabletop()}
+          onToggleXrLifeSize={() => void handleToggleXrLifeSize()}
+          onExitXr={() => void engineRef.current?.exitXrMode()}
         />
       )}
     </div>

@@ -82,6 +82,18 @@ export class EntitlementService {
     );
   }
 
+  /**
+   * Returns true in pre-launch debug/testing builds (`VITE_ALLOW_TEST_PURCHASE=true` or `DEV`)
+   * so testers can simulate Pro unlock before the IAP is live on Play Console.
+   */
+  public static isTestPurchaseAllowed(): boolean {
+    return (
+      typeof import.meta !== 'undefined' &&
+      (import.meta.env?.VITE_ALLOW_TEST_PURCHASE === 'true' ||
+        Boolean(import.meta.env?.DEV))
+    );
+  }
+
   public static isProUnlocked(): boolean {
     if (!this.isPaywallEnforced()) return true;
     try {

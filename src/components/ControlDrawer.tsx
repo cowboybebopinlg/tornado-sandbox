@@ -39,6 +39,7 @@ import {
   X,
 } from 'lucide-react';
 import { EF_SCALE_GUIDE } from '../data/historicalTornadoes';
+import type { XrStatus } from '../engine/SceneManager';
 import { GeoProjection } from '../services/GeoProjection';
 import type {
   BiomeType,
@@ -102,6 +103,12 @@ interface Props {
   onOpenMissions: () => void;
   onDeployProbe: () => void;
   onSnapPhoto: () => void;
+  xrStatus: XrStatus;
+  onToggleXrTabletop: () => void;
+  onPlaceXrTabletop: () => void;
+  onRepositionXrTabletop: () => void;
+  onToggleXrLifeSize: () => void;
+  onExitXr: () => void;
 }
 
 type ActivePanel = 'none' | 'learn' | 'lab' | 'layers';
@@ -170,6 +177,12 @@ export const ControlDrawer: React.FC<Props> = ({
   onOpenMissions,
   onDeployProbe,
   onSnapPhoto,
+  xrStatus,
+  onToggleXrTabletop,
+  onPlaceXrTabletop,
+  onRepositionXrTabletop,
+  onToggleXrLifeSize,
+  onExitXr,
 }) => {
   const [openPanel, setOpenPanel] = useState<ActivePanel>('none');
 
@@ -260,8 +273,55 @@ export const ControlDrawer: React.FC<Props> = ({
                   Zero
                 </button>
               )}
+              <button
+                onClick={onToggleXrLifeSize}
+                title={
+                  xrStatus.activeMode === 'life-size'
+                    ? 'Exit Life-Size AR'
+                    : 'View Life-Size 1:1 Storm in AR'
+                }
+                className={`flex items-center gap-1 rounded-full border px-3 py-2 text-xs font-black backdrop-blur-md transition active:scale-95 ${
+                  xrStatus.activeMode === 'life-size'
+                    ? 'border-cyan-400 bg-cyan-500/30 text-cyan-200'
+                    : 'border-white/15 bg-slate-950/80 text-cyan-300'
+                }`}
+              >
+                🥽 {xrStatus.activeMode === 'life-size' ? 'Exit AR' : 'AR 1:1'}
+              </button>
             </div>
           </div>
+
+          {/* 1st-Person AR Ground-Plane Selection Pill */}
+          {xrStatus.activeMode === 'life-size' && (
+            <div className="pointer-events-auto fixed top-16 left-1/2 z-30 flex -translate-x-1/2 items-center gap-2 rounded-full border border-cyan-400/50 bg-slate-950/88 px-3.5 py-2 text-[11px] font-black text-white shadow-2xl backdrop-blur-xl">
+              <span className="text-cyan-300">
+                {xrStatus.isPlaced
+                  ? '1:1 AR Anchored'
+                  : 'Point at ground & tap Place'}
+              </span>
+              {!xrStatus.isPlaced ? (
+                <button
+                  onClick={onPlaceXrTabletop}
+                  className="rounded-full bg-emerald-400 px-2.5 py-1 text-[10px] font-black text-slate-950 active:scale-95"
+                >
+                  Place
+                </button>
+              ) : (
+                <button
+                  onClick={onRepositionXrTabletop}
+                  className="rounded-full bg-slate-800 px-2.5 py-1 text-[10px] font-black text-cyan-200 active:scale-95"
+                >
+                  Re-Anchor
+                </button>
+              )}
+              <button
+                onClick={onExitXr}
+                className="rounded-full bg-rose-500/20 px-2.5 py-1 text-[10px] font-black text-rose-300 active:scale-95"
+              >
+                Exit AR
+              </button>
+            </div>
+          )}
 
           {/* Minimal Bottom Optical Zoom (1x/3x/6x) & Shutter */}
           <div className="pointer-events-auto absolute inset-x-0 bottom-5 flex flex-col items-center gap-2.5">
@@ -373,6 +433,11 @@ export const ControlDrawer: React.FC<Props> = ({
           onCycleMapStyle={handleCycleMapStyle}
           onCycleOverlay={handleCycleOverlay}
           onResetTown={onResetTown}
+          xrStatus={xrStatus}
+          onToggleXrTabletop={onToggleXrTabletop}
+          onPlaceXrTabletop={onPlaceXrTabletop}
+          onRepositionXrTabletop={onRepositionXrTabletop}
+          onExitXr={onExitXr}
         />
       )}
 
@@ -382,16 +447,16 @@ export const ControlDrawer: React.FC<Props> = ({
       {isChaserMode && !isFirstPersonMode && (
         <>
           {/* Minimal Top Driving Bar (Replaces Overhead Map Header & Right FABs) */}
-          <div className="pointer-events-none fixed inset-x-0 top-0 z-30 flex items-center justify-between gap-2 p-2.5 sm:p-4">
-            <div className="pointer-events-auto flex items-center gap-2 rounded-full border border-white/15 bg-slate-950/80 px-3 py-1.5 text-[11px] font-black text-white backdrop-blur-md">
+          <div className="pointer-events-none fixed inset-x-0 top-0 z-30 flex items-center justify-between gap-1.5 p-2 sm:gap-2 sm:p-4">
+            <div className="pointer-events-auto flex min-w-0 flex-1 items-center gap-1.5 rounded-full border border-white/15 bg-slate-950/80 px-2.5 py-1.5 text-[11px] font-black text-white backdrop-blur-md sm:flex-initial sm:px-3">
               <span
-                className={
+                className={`truncate ${
                   telemetry.chaser.isAirborneInVortex
                     ? 'text-fuchsia-300'
                     : telemetry.chaser.onRoad
                     ? 'text-emerald-300'
                     : 'text-amber-300'
-                }
+                }`}
               >
                 {telemetry.chaser.isAirborneInVortex
                   ? `🌪️ ${telemetry.chaser.altitudeFeetAGL} ft`
@@ -399,13 +464,13 @@ export const ControlDrawer: React.FC<Props> = ({
                       telemetry.chaser.roadName
                     }`}
               </span>
-              <span className="text-slate-500">•</span>
-              <span className="text-sky-300">
+              <span className="shrink-0 text-slate-500">•</span>
+              <span className="shrink-0 text-sky-300">
                 {telemetry.chaser.distanceToTornadoMiles} mi
               </span>
             </div>
 
-            <div className="pointer-events-auto flex items-center gap-1.5">
+            <div className="pointer-events-auto flex shrink-0 items-center gap-1 sm:gap-1.5">
               {/* Dash vs Truck Toggle */}
               <div className="flex rounded-full border border-white/15 bg-slate-950/80 p-0.5 backdrop-blur-md">
                 <button
@@ -498,31 +563,33 @@ export const ControlDrawer: React.FC<Props> = ({
             )}
 
             {/* Compact Steering Thumbstick + Separate Brake/Gas Pedals */}
-            <div className="pointer-events-auto doppler-drawer flex w-full max-w-xl items-center justify-between gap-2 rounded-xl px-4 py-2.5">
+            <div className="pointer-events-auto doppler-drawer flex w-full max-w-xl items-center justify-between gap-1.5 rounded-xl px-2.5 py-2 sm:gap-2 sm:px-4 sm:py-2.5">
               {/* LEFT THUMBSTICK: Proportional Steering */}
-              <VirtualThumbstick
-                axis="x"
-                label="Steer"
-                accentColor="sky"
-                onChange={(x) => onChaserSteering(-x)}
-              />
+              <div className="shrink-0">
+                <VirtualThumbstick
+                  axis="x"
+                  label="Steer"
+                  accentColor="sky"
+                  onChange={(x) => onChaserSteering(-x)}
+                />
+              </div>
 
               {/* CENTER: Speedometer + Bearing Compass + Probe/Snap Pills */}
-              <div className="flex flex-col items-center justify-center gap-1.5">
-                <div className="flex items-center gap-2">
+              <div className="flex min-w-0 flex-1 flex-col items-center justify-center gap-1.5">
+                <div className="flex flex-wrap items-center justify-center gap-1.5 sm:gap-2">
                   <div className="flex items-baseline gap-1">
-                    <span className="rounded bg-slate-800 px-1.5 py-0.5 font-mono text-[10px] font-black text-sky-300">
+                    <span className="rounded bg-slate-800 px-1 py-0.5 font-mono text-[10px] font-black text-sky-300">
                       {telemetry.chaser.gearLabel}
                     </span>
-                    <span className="font-mono text-2xl font-black tabular-nums text-white">
+                    <span className="font-mono text-xl font-black tabular-nums text-white sm:text-2xl">
                       {telemetry.chaser.vehicleSpeedMph}
                     </span>
-                    <span className="text-[10px] font-black text-amber-400">
+                    <span className="text-[9px] font-black text-amber-400 sm:text-[10px]">
                       MPH
                     </span>
                   </div>
                   <div
-                    className={`flex items-center gap-1 rounded border px-1.5 py-0.5 font-mono text-[10px] font-bold ${
+                    className={`flex items-center gap-0.5 rounded border px-1.5 py-0.5 font-mono text-[10px] font-bold ${
                       telemetry.chaser.inDangerZone
                         ? 'border-red-500/70 bg-red-500/20 text-red-200'
                         : 'border-sky-500/40 bg-sky-500/10 text-sky-300'
@@ -542,17 +609,17 @@ export const ControlDrawer: React.FC<Props> = ({
                     </span>
                   </div>
                 </div>
-                <div className="flex items-center gap-1.5">
+                <div className="flex flex-wrap items-center justify-center gap-1 sm:gap-1.5">
                   <button
                     onClick={onDeployProbe}
-                    className="rounded-lg bg-orange-500/20 px-2.5 py-1 text-[10px] font-black text-orange-300 ring-1 ring-orange-400/40 active:scale-95"
+                    className="rounded-lg bg-orange-500/20 px-2 py-1 text-[10px] font-black text-orange-300 ring-1 ring-orange-400/40 active:scale-95 sm:px-2.5"
                     title="Drop Weather Probe"
                   >
                     📡 Probe
                   </button>
                   <button
                     onClick={onSnapPhoto}
-                    className="rounded-lg bg-fuchsia-500/20 px-2.5 py-1 text-[10px] font-black text-fuchsia-200 ring-1 ring-fuchsia-400/40 active:scale-95"
+                    className="rounded-lg bg-fuchsia-500/20 px-2 py-1 text-[10px] font-black text-fuchsia-200 ring-1 ring-fuchsia-400/40 active:scale-95 sm:px-2.5"
                     title="Snap Photo"
                   >
                     📸
@@ -560,7 +627,7 @@ export const ControlDrawer: React.FC<Props> = ({
                   {!telemetry.chaser.onRoad && (
                     <button
                       onClick={onChaserSnapToRoad}
-                      className="rounded-lg bg-sky-400 px-2.5 py-1 text-[10px] font-black text-slate-950 active:scale-95"
+                      className="rounded-lg bg-sky-400 px-2 py-1 text-[10px] font-black text-slate-950 active:scale-95 sm:px-2.5"
                     >
                       Road
                     </button>
@@ -569,7 +636,7 @@ export const ControlDrawer: React.FC<Props> = ({
               </div>
 
               {/* RIGHT PEDALS: Separate Brake / Reverse & Gas Buttons */}
-              <div className="flex items-center gap-2 select-none touch-none">
+              <div className="flex shrink-0 items-center gap-1.5 select-none touch-none sm:gap-2">
                 <button
                   type="button"
                   onPointerDown={(e) => {
@@ -578,7 +645,7 @@ export const ControlDrawer: React.FC<Props> = ({
                   }}
                   onPointerUp={() => onChaserThrottle(0)}
                   onPointerCancel={() => onChaserThrottle(0)}
-                  className="flex h-20 w-16 flex-col items-center justify-center gap-1 rounded-lg border border-red-500/60 bg-red-950/75 text-red-200 shadow-inner transition active:scale-95 active:bg-red-600 active:text-white"
+                  className="flex h-16 w-12 flex-col items-center justify-center gap-0.5 rounded-lg border border-red-500/60 bg-red-950/75 text-red-200 shadow-inner transition active:scale-95 active:bg-red-600 active:text-white sm:h-20 sm:w-16 sm:gap-1"
                   aria-label="Brake or Reverse"
                 >
                   <span className="font-mono text-xs font-black tracking-wider">
@@ -596,7 +663,7 @@ export const ControlDrawer: React.FC<Props> = ({
                   }}
                   onPointerUp={() => onChaserThrottle(0)}
                   onPointerCancel={() => onChaserThrottle(0)}
-                  className="flex h-20 w-16 flex-col items-center justify-center gap-1 rounded-lg border border-emerald-400/70 bg-emerald-950/80 text-emerald-200 shadow-[0_0_16px_rgba(16,185,129,0.2)] transition active:scale-95 active:bg-emerald-500 active:text-slate-950"
+                  className="flex h-16 w-12 flex-col items-center justify-center gap-0.5 rounded-lg border border-emerald-400/70 bg-emerald-950/80 text-emerald-200 shadow-[0_0_16px_rgba(16,185,129,0.2)] transition active:scale-95 active:bg-emerald-500 active:text-slate-950 sm:h-20 sm:w-16 sm:gap-1"
                   aria-label="Gas Throttle"
                 >
                   <span className="font-mono text-xs font-black tracking-wider">

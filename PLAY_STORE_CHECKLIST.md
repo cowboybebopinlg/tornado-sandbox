@@ -3,18 +3,10 @@
 This checklist tracks the remaining native Android, asset, and Play Console steps to take **Tornado Alley 3D Sandbox** from its hardened web build to production on Google Play.
 
 ## 1. Capacitor Android Wrapper (API 35+)
-- [ ] Install Capacitor & plugins in `tornado-sandbox/`:
-  ```bash
-  npm install @capacitor/core @capacitor/cli @capacitor/android @capacitor/app
-  npm install @capgo/capacitor-native-purchases
-  npx cap init "Tornado Alley 3D" "com.tornadoalley.sandbox" --web-dir=dist
-  npx cap add android
-  ```
-- [ ] Set `compileSdkVersion = 35` and `targetSdkVersion = 35` in `android/variables.gradle`.
-- [ ] Build with paywall enabled for Play Store:
-  ```bash
-  VITE_ENABLE_PAYWALL=true npm run build && npx cap sync android
-  ```
+- [x] Install Capacitor & plugins in `tornado-sandbox/`:
+  `@capacitor/core`, `@capacitor/cli`, `@capacitor/android`, `@capacitor/app`, `@capgo/native-purchases`.
+- [x] Initialize `capacitor.config.json` (`com.emstudios.tornadoalley`, `webDir: "dist"`) and add `android/` (`compileSdkVersion = 36`, `targetSdkVersion = 35`).
+- [x] Build with paywall enabled for Play Store (`VITE_ENABLE_PAYWALL=true npm run build && npx cap sync android`).
 - [ ] Test on a physical Android device via USB (`adb`) — verify:
   - Hardware Back button closes modals / returns to Storm Selector.
   - Backgrounding the app pauses WebGL rendering and suspends `StormAudioService`.
@@ -31,7 +23,7 @@ This checklist tracks the remaining native Android, asset, and Play Console step
 - [ ] Verify purchase + **Restore Previous Purchase** using a Play Console License Tester account.
 
 ## 4. Policy, Data Safety & Closed Testing
-- [ ] Host `PRIVACY_POLICY.md` at a public HTTPS URL (e.g., GitHub Pages `/privacy.html`) and add it to Play Console **App Content → Privacy Policy**.
+- [x] Add `public/privacy.html` so GitHub Pages serves the Privacy Policy at `/privacy.html`, and add that HTTPS URL to Play Console **App Content → Privacy Policy**.
 - [ ] Complete **Data Safety** (no personal data collected/shared; optional Play Billing / Play Games).
 - [ ] Complete **IARC Content Rating** & **Target Audience / Families** declarations (confirm randomized Parental Gate + zero ads).
 - [ ] Generate signed release `.aab` (`./gradlew bundleRelease`) and run the required **Closed Testing** track (12 testers for 14 continuous days for personal accounts) before applying for Production.

@@ -39,11 +39,54 @@ import { VortexSystem } from './VortexSystem';
 import { WeatherOverlaySystem } from './WeatherOverlaySystem';
 import { WeatherProbeSystem } from './WeatherProbeSystem';
 
+export type XrMode = 'none' | 'tabletop' | 'life-size';
+
+export interface XrStatus {
+  supported: boolean;
+  activeMode: XrMode;
+  isPlaced: boolean;
+  tableScale?: number;
+  error?: string;
+}
+
+interface NativeArCoreFrame {
+  tracking: boolean;
+  hasPlane: boolean;
+  anchorPlaced: boolean;
+  viewMatrix: number[];
+  projMatrix: number[];
+  reticleMatrix: number[];
+  anchorMatrix: number[];
+}
+
+interface NativeArCorePlugin {
+  isSupported?: () => Promise<{ supported: boolean }>;
+  startSession?: (opts: {
+    mode: 'tabletop' | 'life-size';
+  }) => Promise<{ started: boolean }>;
+  placeAnchor?: () => Promise<{ placed: boolean }>;
+  clearAnchor?: () => Promise<void>;
+  stopSession?: () => Promise<void>;
+}
+
+function getNativeArCorePlugin(): NativeArCorePlugin | null {
+  if (typeof window === 'undefined') return null;
+  const win = window as unknown as {
+    Capacitor?: {
+      Plugins?: { ArCore?: NativeArCorePlugin };
+    };
+  };
+  return win.Capacitor?.Plugins?.ArCore ?? null;
+}
+
 const TERRAIN_SEGMENTS = 96;
+const XR_TABLETOP_SCALE = 0.0075; // 110 world units -> ~0.825m tabletop diorama
+const XR_LIFE_SIZE_SCALE = 12.0; // 1 world unit -> 12m (life-size truck/houses/tornado)
 
 export class SceneManager {
   private container: HTMLElement;
   private scene: THREE.Scene;
+  private worldRoot: THREE.Group;
   private camera: THREE.PerspectiveCamera;
   private renderer: THREE.WebGLRenderer;
   private controls: OrbitControls;
@@ -147,6 +190,8 @@ export class SceneManager {
     this.scene = new THREE.Scene();
     this.scene.background = new THREE.Color('#0f172a');
     this.scene.fog = new THREE.FogExp2('#0f172a', 0.0072);
+    this.worldRoot = new THREE.Group();
+    this.scene.add(this.worldRoot);
 
     // Camera
     const width = container.clientWidth || window.innerWidth;
@@ -154,10 +199,11 @@ export class SceneManager {
     this.camera = new THREE.PerspectiveCamera(50, width / height, 0.5, 420);
     this.camera.position.set(0, 36, 56);
 
-    // Renderer
+    // Renderer (alpha: true enables transparent AR camera passthrough in WebXR)
     container.innerHTML = '';
     this.renderer = new THREE.WebGLRenderer({
       antialias: true,
+      alpha: true,
       powerPreference: 'high-performance',
     });
     this.setGraphicsQuality(this.terrain.graphicsQuality ?? 'high');
@@ -191,17 +237,19 @@ export class SceneManager {
     this.setupTerrain();
     this.setupPathLine();
 
-    // Initialize Subsystems
-    this.roadSystem = new RoadNetworkSystem(this.scene);
-    this.labelSystem = new MapLabelSystem(this.scene);
-    this.coneLifespanSystem = new ConeLifespanSystem(this.scene);
-    this.chaserSystem = new StormChaserSystem(this.scene);
+    // Initialize Subsystems (all world subsystems attach to worldRoot; skySystem stays at scene root)
+    const worldScene = this.worldRoot as unknown as THREE.Scene;
+    this.roadSystem = new RoadNetworkSystem(worldScene);
+    this.labelSystem = new MapLabelSystem(worldScene);
+    this.coneLifespanSystem = new ConeLifespanSystem(worldScene);
+    this.chaserSystem = new StormChaserSystem(worldScene);
     this.skySystem = new StormSkySystem(this.scene);
-    this.lightningBoltSystem = new LightningBoltSystem(this.scene);
-    this.vortexSystem = new VortexSystem(this.scene);
-    this.propSystem = new PropPhysicsSystem(this.scene);
-    this.overlaySystem = new WeatherOverlaySystem(this.scene);
-    this.probeSystem = new WeatherProbeSystem(this.scene);
+    this.lightningBoltSystem = new LightningBoltSystem(worldScene);
+    this.vortexSystem = new VortexSystem(worldScene);
+    this.propSystem = new PropPhysicsSystem(worldScene);
+    this.overlaySystem = new WeatherOverlaySystem(worldScene);
+    this.probeSystem = new WeatherProbeSystem(worldScene);
+    this.setupXrReticle();
 
     this.bindEvents();
     this.applyTerrainSettings(this.terrain);
@@ -215,15 +263,15 @@ export class SceneManager {
 
     this.dirLight = new THREE.DirectionalLight('#f8fafc', 1.8);
     this.dirLight.position.set(35, 58, 28);
-    this.scene.add(this.dirLight);
+    this.worldRoot.add(this.dirLight);
 
     this.lightningLight = new THREE.PointLight('#bae6fd', 0, 160);
     this.lightningLight.position.set(0, 34, 0);
-    this.scene.add(this.lightningLight);
+    this.worldRoot.add(this.lightningLight);
 
     // Blue-green electrical transformer arc flash when structures are lifted
     this.powerFlashLight = new THREE.PointLight('#22d3ee', 0, 56);
-    this.scene.add(this.powerFlashLight);
+    this.worldRoot.add(this.powerFlashLight);
 
     const flashGeo = new THREE.SphereGeometry(1.4, 10, 8);
     const flashMat = new THREE.MeshBasicMaterial({
@@ -233,7 +281,7 @@ export class SceneManager {
     });
     this.powerFlashSphere = new THREE.Mesh(flashGeo, flashMat);
     this.powerFlashSphere.visible = false;
-    this.scene.add(this.powerFlashSphere);
+    this.worldRoot.add(this.powerFlashSphere);
   }
 
   /**
@@ -297,14 +345,14 @@ export class SceneManager {
     });
 
     this.terrainMesh = new THREE.Mesh(this.terrainGeo, this.terrainMat);
-    this.scene.add(this.terrainMesh);
+    this.worldRoot.add(this.terrainMesh);
   }
 
   private setupPathLine() {
     const geo = new THREE.BufferGeometry();
     const mat = new THREE.LineBasicMaterial({ color: '#38bdf8', linewidth: 3 });
     this.pathLine = new THREE.Line(geo, mat);
-    this.scene.add(this.pathLine);
+    this.worldRoot.add(this.pathLine);
   }
 
   private async updateRealMapTiles() {
@@ -825,6 +873,98 @@ export class SceneManager {
       this.pointer.y = -((clientY - rect.top) / rect.height) * 2 + 1;
     };
 
+    // Touch gestures for scaling, rotating, and sliding placed AR Tabletop diorama
+    let arTouchMode: 'none' | 'drag' | 'pinch' = 'none';
+    let arLastX = 0;
+    let arLastY = 0;
+    let arLastPinchDist = 0;
+    let arLastPinchAngle = 0;
+
+    dom.addEventListener(
+      'touchstart',
+      (e) => {
+        if (
+          this.xrMode !== 'tabletop' ||
+          !this.xrTablePlaced ||
+          (!this.nativeArCoreActive && !this.xrSession)
+        ) {
+          arTouchMode = 'none';
+          return;
+        }
+        if (e.touches.length === 1) {
+          arTouchMode = 'drag';
+          arLastX = e.touches[0].clientX;
+          arLastY = e.touches[0].clientY;
+        } else if (e.touches.length >= 2) {
+          arTouchMode = 'pinch';
+          const dx = e.touches[1].clientX - e.touches[0].clientX;
+          const dy = e.touches[1].clientY - e.touches[0].clientY;
+          arLastPinchDist = Math.hypot(dx, dy);
+          arLastPinchAngle = Math.atan2(dy, dx);
+        }
+      },
+      { passive: true }
+    );
+
+    dom.addEventListener(
+      'touchmove',
+      (e) => {
+        if (arTouchMode === 'none' || this.xrMode !== 'tabletop' || !this.xrTablePlaced) {
+          return;
+        }
+        if (e.touches.length === 1 && arTouchMode === 'drag') {
+          const dx = e.touches[0].clientX - arLastX;
+          const dy = e.touches[0].clientY - arLastY;
+          arLastX = e.touches[0].clientX;
+          arLastY = e.touches[0].clientY;
+
+          const forward = new THREE.Vector3();
+          this.camera.getWorldDirection(forward);
+          forward.y = 0;
+          if (forward.lengthSq() > 1e-5) forward.normalize();
+          const right = new THREE.Vector3().crossVectors(
+            forward,
+            new THREE.Vector3(0, 1, 0)
+          );
+          const sensitivity = 0.0022;
+          this.xrTableOffset.addScaledVector(right, dx * sensitivity);
+          this.xrTableOffset.addScaledVector(forward, -dy * sensitivity);
+        } else if (e.touches.length >= 2) {
+          const dx = e.touches[1].clientX - e.touches[0].clientX;
+          const dy = e.touches[1].clientY - e.touches[0].clientY;
+          const dist = Math.hypot(dx, dy);
+          const angle = Math.atan2(dy, dx);
+          if (arLastPinchDist > 10 && dist > 10) {
+            const ratio = dist / arLastPinchDist;
+            this.xrTableScaleMultiplier = THREE.MathUtils.clamp(
+              this.xrTableScaleMultiplier * ratio,
+              0.35,
+              3.0
+            );
+            let dAngle = angle - arLastPinchAngle;
+            if (dAngle > Math.PI) dAngle -= Math.PI * 2;
+            if (dAngle < -Math.PI) dAngle += Math.PI * 2;
+            this.xrTableYawRad -= dAngle;
+            this.emitXrStatus();
+          }
+          arLastPinchDist = dist;
+          arLastPinchAngle = angle;
+          arTouchMode = 'pinch';
+        }
+      },
+      { passive: true }
+    );
+
+    dom.addEventListener('touchend', (e) => {
+      if (e.touches.length === 0) {
+        arTouchMode = 'none';
+      } else if (e.touches.length === 1) {
+        arTouchMode = 'drag';
+        arLastX = e.touches[0].clientX;
+        arLastY = e.touches[0].clientY;
+      }
+    });
+
     dom.addEventListener('pointerdown', (e) => {
       if (!e.isPrimary) return;
 
@@ -1162,10 +1302,12 @@ export class SceneManager {
       }
     }
 
+    const activeCam =
+      this.xrMode !== 'none' ? this.xrScratchCamera : this.camera;
     const chaserTelemetry = this.chaserSystem.update(
       dt,
       elapsed,
-      this.camera,
+      activeCam,
       this.controls.target,
       this.roadSystem,
       this.tornadoPos,
@@ -1280,6 +1422,543 @@ export class SceneManager {
 
   private isPaused = false;
 
+  // WebXR Tabletop (Horizontal Plane Hit-Test) & Life-Size First-Person AR
+  // Includes Camera Passthrough fallback for Android WebView where WebXR is unavailable
+  private xrMode: XrMode = 'none';
+  private xrSession: XRSession | null = null;
+  private xrHitTestSource: XRHitTestSource | null = null;
+  private xrReticle!: THREE.Mesh;
+  private xrTablePlaced = false;
+  private xrTableScaleMultiplier = 1.0;
+  private xrTableOffset = new THREE.Vector3(0, 0, 0);
+  private xrTableYawRad = 0;
+  private xrScratchCamera = new THREE.PerspectiveCamera(50, 1, 0.1, 420);
+  private savedBgColor: THREE.Color | THREE.Texture | null = null;
+  private savedFog: THREE.Scene['fog'] = null;
+  private arVideoStream: MediaStream | null = null;
+  private arVideoEl: HTMLVideoElement | null = null;
+  private nativeArCoreActive = false;
+  private onXrStatusCallback?: (status: XrStatus) => void;
+
+  public static async isWebXrSupported(): Promise<boolean> {
+    if (typeof navigator === 'undefined') return false;
+    const arCore = getNativeArCorePlugin();
+    if (arCore?.isSupported) {
+      try {
+        const res = await arCore.isSupported();
+        if (res?.supported) return true;
+      } catch {
+        // Fall through to WebXR / camera passthrough
+      }
+    }
+    if ('xr' in navigator && navigator.xr) {
+      try {
+        if (await navigator.xr.isSessionSupported('immersive-ar')) {
+          return true;
+        }
+      } catch {
+        // Fall through to camera passthrough check
+      }
+    }
+    return Boolean(navigator.mediaDevices?.getUserMedia);
+  }
+
+  public setOnXrStatus(cb: (status: XrStatus) => void) {
+    this.onXrStatusCallback = cb;
+  }
+
+  private emitXrStatus(error?: string) {
+    this.onXrStatusCallback?.({
+      supported: true,
+      activeMode: this.xrMode,
+      isPlaced: this.xrTablePlaced,
+      tableScale: Number(this.xrTableScaleMultiplier.toFixed(2)),
+      error,
+    });
+  }
+
+  private setupXrReticle() {
+    const ringGeo = new THREE.RingGeometry(0.11, 0.15, 36).rotateX(-Math.PI / 2);
+    const ringMat = new THREE.MeshBasicMaterial({
+      color: '#38bdf8',
+      side: THREE.DoubleSide,
+      transparent: true,
+      opacity: 0.92,
+    });
+    this.xrReticle = new THREE.Mesh(ringGeo, ringMat);
+    const dot = new THREE.Mesh(
+      new THREE.CircleGeometry(0.035, 20).rotateX(-Math.PI / 2),
+      new THREE.MeshBasicMaterial({ color: '#10b981', side: THREE.DoubleSide })
+    );
+    this.xrReticle.add(dot);
+    this.xrReticle.matrixAutoUpdate = false;
+    this.xrReticle.visible = false;
+    this.scene.add(this.xrReticle);
+  }
+
+  public async enterXrMode(mode: 'tabletop' | 'life-size'): Promise<boolean> {
+    if (this.isDisposed) return false;
+    if (typeof navigator === 'undefined') return false;
+
+    try {
+      if (this.xrSession || this.arVideoStream || this.nativeArCoreActive) {
+        await this.exitXrMode();
+      }
+
+      const arCore = getNativeArCorePlugin();
+      if (arCore?.isSupported && arCore.startSession) {
+        const res = await arCore.isSupported().catch(() => ({ supported: false }));
+        if (res?.supported) {
+          return await this.enterNativeArCore(arCore, mode);
+        }
+      }
+
+      const webXrSupported =
+        'xr' in navigator && navigator.xr
+          ? await navigator.xr.isSessionSupported('immersive-ar').catch(() => false)
+          : false;
+
+      if (!webXrSupported || !navigator.xr) {
+        return await this.enterCameraPassthroughAr(mode);
+      }
+
+      const sessionInit: XRSessionInit = {
+        requiredFeatures: ['local-floor'],
+        optionalFeatures: ['hit-test', 'dom-overlay'],
+        domOverlay: { root: document.body },
+      };
+
+      const session = await navigator.xr.requestSession('immersive-ar', sessionInit);
+      this.xrSession = session;
+      this.xrMode = mode;
+      this.xrTablePlaced = mode === 'life-size';
+
+      this.savedBgColor = this.scene.background;
+      this.savedFog = this.scene.fog;
+      this.scene.background = null;
+      this.scene.fog = null;
+      this.skySystem.setVisible(false);
+      this.renderer.setClearAlpha(0);
+      this.renderer.xr.enabled = true;
+      this.renderer.xr.setReferenceSpaceType('local-floor');
+
+      await this.renderer.xr.setSession(session);
+      cancelAnimationFrame(this.animFrameId);
+
+      if (mode === 'tabletop') {
+        this.controls.enabled = false;
+        this.worldRoot.visible = false;
+        this.worldRoot.scale.setScalar(XR_TABLETOP_SCALE);
+        try {
+          const viewerSpace = await session.requestReferenceSpace('viewer');
+          this.xrHitTestSource =
+            (await session.requestHitTestSource?.({ space: viewerSpace })) ?? null;
+        } catch {
+          this.xrHitTestSource = null;
+        }
+        session.addEventListener('select', this.handleXrSelect);
+      } else {
+        // Life-size 1:1 First-Person AR: anchor the player's ground position at XR origin (0,0,0)
+        this.controls.enabled = false;
+        this.xrReticle.visible = false;
+        this.worldRoot.visible = true;
+        this.worldRoot.scale.setScalar(XR_LIFE_SIZE_SCALE);
+        this.worldRoot.quaternion.identity();
+        const playerPos = this.chaserSystem.getVehiclePosition();
+        this.worldRoot.position.set(
+          -playerPos.x * XR_LIFE_SIZE_SCALE,
+          -playerPos.y * XR_LIFE_SIZE_SCALE,
+          -playerPos.z * XR_LIFE_SIZE_SCALE
+        );
+        this.camera.far = 3600;
+        this.camera.updateProjectionMatrix();
+      }
+
+      session.addEventListener('end', this.handleXrSessionEnd);
+      this.renderer.setAnimationLoop(this.xrFrameLoop);
+      this.emitXrStatus();
+      return true;
+    } catch (err) {
+      const msg =
+        err instanceof Error ? err.message : 'Failed to start WebXR AR session.';
+      this.cleanupXrSession();
+      this.emitXrStatus(msg);
+      return false;
+    }
+  }
+
+  private async enterNativeArCore(
+    arCore: NativeArCorePlugin,
+    mode: 'tabletop' | 'life-size'
+  ): Promise<boolean> {
+    try {
+      await arCore.startSession?.({ mode });
+      if (this.isDisposed) {
+        await arCore.stopSession?.();
+        return false;
+      }
+
+      this.nativeArCoreActive = true;
+      this.xrMode = mode;
+      this.xrTablePlaced = false;
+
+      this.savedBgColor = this.scene.background;
+      this.savedFog = this.scene.fog;
+      this.scene.background = null;
+      this.scene.fog = null;
+      this.skySystem.setVisible(false);
+      this.renderer.setClearAlpha(0);
+      document.documentElement.style.background = 'transparent';
+      document.body.style.background = 'transparent';
+      const rootEl = document.getElementById('root');
+      if (rootEl) rootEl.style.background = 'transparent';
+
+      this.controls.enabled = false;
+      this.camera.matrixAutoUpdate = false;
+
+      this.worldRoot.visible = false;
+      if (mode === 'tabletop') {
+        this.worldRoot.scale.setScalar(XR_TABLETOP_SCALE);
+      } else {
+        this.worldRoot.scale.setScalar(XR_LIFE_SIZE_SCALE);
+        this.worldRoot.quaternion.identity();
+      }
+
+      this.emitXrStatus();
+      return true;
+    } catch (err) {
+      const msg =
+        err instanceof Error ? err.message : 'Failed to start ARCore session.';
+      this.cleanupXrSession();
+      this.emitXrStatus(msg);
+      return false;
+    }
+  }
+
+  private async enterCameraPassthroughAr(
+    mode: 'tabletop' | 'life-size'
+  ): Promise<boolean> {
+    if (!navigator.mediaDevices?.getUserMedia) {
+      this.emitXrStatus('Camera AR is not supported on this device.');
+      return false;
+    }
+
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({
+        video: { facingMode: { ideal: 'environment' } },
+        audio: false,
+      });
+      if (this.isDisposed) {
+        stream.getTracks().forEach((t) => t.stop());
+        return false;
+      }
+
+      this.arVideoStream = stream;
+      const video = document.createElement('video');
+      video.srcObject = stream;
+      video.setAttribute('playsinline', 'true');
+      video.muted = true;
+      video.autoplay = true;
+      video.style.position = 'absolute';
+      video.style.inset = '0';
+      video.style.width = '100%';
+      video.style.height = '100%';
+      video.style.objectFit = 'cover';
+      video.style.zIndex = '0';
+      video.style.pointerEvents = 'none';
+
+      this.container.style.position = 'relative';
+      this.renderer.domElement.style.position = 'relative';
+      this.renderer.domElement.style.zIndex = '1';
+      this.container.insertBefore(video, this.renderer.domElement);
+      this.arVideoEl = video;
+      void video.play().catch(() => {});
+
+      this.xrMode = mode;
+      this.xrTablePlaced = true;
+
+      this.savedBgColor = this.scene.background;
+      this.savedFog = this.scene.fog;
+      this.scene.background = null;
+      this.scene.fog = null;
+      this.skySystem.setVisible(false);
+      this.renderer.setClearAlpha(0);
+
+      if (mode === 'tabletop') {
+        this.worldRoot.visible = true;
+        this.worldRoot.scale.setScalar(0.022);
+        this.worldRoot.position.set(0, -0.22, 0);
+        this.worldRoot.quaternion.identity();
+        this.controls.enabled = true;
+        this.controls.minDistance = 0.65;
+        this.controls.maxDistance = 4.5;
+        this.controls.target.set(0, -0.1, 0);
+        this.camera.position.set(0, 1.05, 1.85);
+        this.controls.update();
+      } else {
+        this.worldRoot.visible = true;
+        this.worldRoot.scale.setScalar(1);
+        this.worldRoot.position.set(0, 0, 0);
+        this.worldRoot.quaternion.identity();
+      }
+
+      this.emitXrStatus();
+      return true;
+    } catch (err) {
+      const msg =
+        err instanceof Error
+          ? err.message
+          : 'Camera permission is required for AR mode.';
+      this.cleanupXrSession();
+      this.emitXrStatus(msg);
+      return false;
+    }
+  }
+
+  public placeTabletopAtReticle(): boolean {
+    if (
+      this.nativeArCoreActive &&
+      (this.xrMode === 'tabletop' || this.xrMode === 'life-size')
+    ) {
+      const arCore = getNativeArCorePlugin();
+      void arCore?.placeAnchor?.().then((res) => {
+        if (res?.placed) {
+          this.xrTablePlaced = true;
+          this.xrReticle.visible = false;
+          this.worldRoot.visible = true;
+          this.emitXrStatus();
+        }
+      });
+      return true;
+    }
+    if (this.xrMode !== 'tabletop' || !this.xrReticle.visible) return false;
+    const pos = new THREE.Vector3();
+    const quat = new THREE.Quaternion();
+    const scl = new THREE.Vector3();
+    this.xrReticle.matrix.decompose(pos, quat, scl);
+    this.worldRoot.position.copy(pos);
+    this.worldRoot.quaternion.copy(quat);
+    this.worldRoot.scale.setScalar(XR_TABLETOP_SCALE);
+    this.worldRoot.visible = true;
+    this.xrReticle.visible = false;
+    this.xrTablePlaced = true;
+    this.emitXrStatus();
+    return true;
+  }
+
+  public adjustXrTabletop(delta: {
+    scaleFactor?: number;
+    yawDeltaRad?: number;
+    offsetX?: number;
+    offsetZ?: number;
+    offsetY?: number;
+    reset?: boolean;
+  }) {
+    if (delta.reset) {
+      this.xrTableScaleMultiplier = 1.0;
+      this.xrTableOffset.set(0, 0, 0);
+      this.xrTableYawRad = 0;
+      this.emitXrStatus();
+      return;
+    }
+    if (delta.scaleFactor) {
+      this.xrTableScaleMultiplier = THREE.MathUtils.clamp(
+        this.xrTableScaleMultiplier * delta.scaleFactor,
+        0.35,
+        3.0
+      );
+    }
+    if (delta.yawDeltaRad) {
+      this.xrTableYawRad += delta.yawDeltaRad;
+    }
+    if (delta.offsetX || delta.offsetZ || delta.offsetY) {
+      const forward = new THREE.Vector3();
+      this.camera.getWorldDirection(forward);
+      forward.y = 0;
+      if (forward.lengthSq() > 1e-5) {
+        forward.normalize();
+      } else {
+        forward.set(0, 0, -1);
+      }
+      const right = new THREE.Vector3().crossVectors(
+        forward,
+        new THREE.Vector3(0, 1, 0)
+      );
+      if (delta.offsetX) {
+        this.xrTableOffset.addScaledVector(right, delta.offsetX);
+      }
+      if (delta.offsetZ) {
+        this.xrTableOffset.addScaledVector(forward, delta.offsetZ);
+      }
+      if (delta.offsetY) {
+        this.xrTableOffset.y = THREE.MathUtils.clamp(
+          this.xrTableOffset.y + delta.offsetY,
+          -0.6,
+          0.8
+        );
+      }
+    }
+    if (this.xrSession && this.xrMode === 'tabletop' && this.xrTablePlaced) {
+      this.worldRoot.scale.setScalar(
+        XR_TABLETOP_SCALE * this.xrTableScaleMultiplier
+      );
+    }
+    this.emitXrStatus();
+  }
+
+  public repositionXrTabletop() {
+    this.xrTableScaleMultiplier = 1.0;
+    this.xrTableOffset.set(0, 0, 0);
+    this.xrTableYawRad = 0;
+    if (this.xrMode !== 'tabletop' && this.xrMode !== 'life-size') return;
+    if (this.nativeArCoreActive) {
+      void getNativeArCorePlugin()?.clearAnchor?.();
+      this.xrTablePlaced = false;
+      this.worldRoot.visible = false;
+      this.emitXrStatus();
+      return;
+    }
+    if (this.arVideoStream) {
+      this.controls.target.set(0, -0.1, 0);
+      this.camera.position.set(0, 1.05, 1.85);
+      this.controls.update();
+      this.emitXrStatus();
+      return;
+    }
+    this.xrTablePlaced = false;
+    this.worldRoot.visible = false;
+    this.emitXrStatus();
+  }
+
+  public async exitXrMode() {
+    if (this.xrSession) {
+      try {
+        await this.xrSession.end();
+      } catch {
+        this.cleanupXrSession();
+      }
+    } else {
+      this.cleanupXrSession();
+    }
+  }
+
+  private handleXrSelect = () => {
+    if (this.xrMode === 'tabletop' && !this.xrTablePlaced) {
+      this.placeTabletopAtReticle();
+    }
+  };
+
+  private handleXrSessionEnd = () => {
+    this.cleanupXrSession();
+  };
+
+  private cleanupXrSession() {
+    this.renderer.setAnimationLoop(null);
+    if (this.xrSession) {
+      this.xrSession.removeEventListener('select', this.handleXrSelect);
+      this.xrSession.removeEventListener('end', this.handleXrSessionEnd);
+    }
+    this.xrHitTestSource?.cancel?.();
+    this.xrHitTestSource = null;
+    this.xrSession = null;
+    if (this.arVideoStream) {
+      this.arVideoStream.getTracks().forEach((t) => t.stop());
+      this.arVideoStream = null;
+    }
+    if (this.arVideoEl) {
+      this.arVideoEl.srcObject = null;
+      this.arVideoEl.remove();
+      this.arVideoEl = null;
+    }
+    if (this.nativeArCoreActive) {
+      void getNativeArCorePlugin()?.stopSession?.();
+      this.nativeArCoreActive = false;
+    }
+    this.camera.matrixAutoUpdate = true;
+    document.documentElement.style.background = '';
+    document.body.style.background = '';
+    const rootEl = document.getElementById('root');
+    if (rootEl) rootEl.style.background = '';
+    this.xrMode = 'none';
+    this.xrTablePlaced = false;
+    this.xrTableScaleMultiplier = 1.0;
+    this.xrTableOffset.set(0, 0, 0);
+    this.xrTableYawRad = 0;
+    this.xrReticle.visible = false;
+
+    this.renderer.xr.enabled = false;
+    this.renderer.setClearAlpha(1);
+    this.scene.background = this.savedBgColor ?? new THREE.Color('#0f172a');
+    this.scene.fog = this.savedFog ?? new THREE.FogExp2('#0f172a', 0.0072);
+    this.skySystem.setVisible(true);
+
+    this.worldRoot.visible = true;
+    this.worldRoot.position.set(0, 0, 0);
+    this.worldRoot.quaternion.identity();
+    this.worldRoot.scale.setScalar(1);
+
+    this.camera.far = 420;
+    this.camera.updateProjectionMatrix();
+    this.controls.minDistance = 14;
+    this.controls.maxDistance = 120;
+    this.controls.enabled = !this.chaserSystem.isActive();
+
+    this.emitXrStatus();
+    if (!this.isDisposed && !this.isPaused) {
+      this.clock.getDelta();
+      this.animate();
+    }
+  }
+
+  private xrFrameLoop = (_time: number, frame?: XRFrame) => {
+    if (this.isDisposed) return;
+    const dt = Math.min(this.clock.getDelta(), 0.05);
+    const elapsed = this.clock.getElapsedTime();
+
+    if (
+      this.xrMode === 'tabletop' &&
+      !this.xrTablePlaced &&
+      frame &&
+      this.xrHitTestSource
+    ) {
+      const refSpace = this.renderer.xr.getReferenceSpace();
+      if (refSpace) {
+        const hits = frame.getHitTestResults(this.xrHitTestSource);
+        let foundHorizontal = false;
+        for (const hit of hits) {
+          const pose = hit.getPose(refSpace);
+          if (pose) {
+            // Matrix element [5] is the Y component of the surface up-normal;
+            // > 0.78 filters strictly for horizontal planes (tables, floors).
+            const m = pose.transform.matrix;
+            if (m[5] > 0.78) {
+              this.xrReticle.visible = true;
+              this.xrReticle.matrix.fromArray(m);
+              foundHorizontal = true;
+              break;
+            }
+          }
+        }
+        if (!foundHorizontal) {
+          this.xrReticle.visible = false;
+        }
+      }
+    }
+
+    this.updateSimulation(dt, elapsed);
+
+    if (this.xrMode === 'life-size') {
+      const playerPos = this.chaserSystem.getVehiclePosition();
+      this.worldRoot.position.set(
+        -playerPos.x * XR_LIFE_SIZE_SCALE,
+        -playerPos.y * XR_LIFE_SIZE_SCALE,
+        -playerPos.z * XR_LIFE_SIZE_SCALE
+      );
+    }
+
+    this.renderer.render(this.scene, this.camera);
+  };
+
   private handleContextLost = (e: Event) => {
     e.preventDefault();
     this.setPaused(true);
@@ -1313,9 +1992,79 @@ export class SceneManager {
     const elapsed = this.clock.getElapsedTime();
 
     this.updateSimulation(dt, elapsed);
-    // CRITICAL: Only run OrbitControls.update() when NOT in Storm Chaser Mode,
-    // otherwise OrbitControls overwrites camera.position back to 56 units up in the sky!
-    if (!this.chaserSystem.isActive()) {
+    if (this.nativeArCoreActive) {
+      const f = (window as unknown as { __arCoreFrame?: NativeArCoreFrame })
+        .__arCoreFrame;
+      if (f?.tracking) {
+        this.camera.matrixWorldInverse.fromArray(f.viewMatrix);
+        this.camera.matrixWorld.copy(this.camera.matrixWorldInverse).invert();
+        this.camera.projectionMatrix.fromArray(f.projMatrix);
+
+        if (this.xrMode === 'tabletop') {
+          if (f.anchorPlaced) {
+            this.xrReticle.visible = false;
+            this.worldRoot.visible = true;
+            const anchorMat = new THREE.Matrix4().fromArray(f.anchorMatrix);
+            const anchorPos = new THREE.Vector3();
+            const anchorQuat = new THREE.Quaternion();
+            anchorMat.decompose(anchorPos, anchorQuat, new THREE.Vector3());
+            this.worldRoot.position.copy(anchorPos).add(this.xrTableOffset);
+            const yawQuat = new THREE.Quaternion().setFromAxisAngle(
+              new THREE.Vector3(0, 1, 0),
+              this.xrTableYawRad
+            );
+            this.worldRoot.quaternion.copy(anchorQuat).multiply(yawQuat);
+            this.worldRoot.scale.setScalar(
+              XR_TABLETOP_SCALE * this.xrTableScaleMultiplier
+            );
+            if (!this.xrTablePlaced) {
+              this.xrTablePlaced = true;
+              this.emitXrStatus();
+            }
+          } else {
+            this.worldRoot.visible = false;
+            if (f.hasPlane) {
+              this.xrReticle.visible = true;
+              this.xrReticle.matrix.fromArray(f.reticleMatrix);
+            } else {
+              this.xrReticle.visible = false;
+            }
+          }
+        } else if (this.xrMode === 'life-size') {
+          if (f.anchorPlaced) {
+            this.xrReticle.visible = false;
+            this.worldRoot.visible = true;
+            this.worldRoot.scale.setScalar(XR_LIFE_SIZE_SCALE);
+            const playerPos = this.chaserSystem.getVehiclePosition();
+            const anchorMat = new THREE.Matrix4().fromArray(f.anchorMatrix);
+            const anchorPos = new THREE.Vector3();
+            const anchorQuat = new THREE.Quaternion();
+            anchorMat.decompose(anchorPos, anchorQuat, new THREE.Vector3());
+            this.worldRoot.quaternion.copy(anchorQuat);
+            const localOffset = new THREE.Vector3(
+              -playerPos.x * XR_LIFE_SIZE_SCALE,
+              -playerPos.y * XR_LIFE_SIZE_SCALE,
+              -playerPos.z * XR_LIFE_SIZE_SCALE
+            ).applyQuaternion(anchorQuat);
+            this.worldRoot.position.copy(anchorPos).add(localOffset);
+            if (!this.xrTablePlaced) {
+              this.xrTablePlaced = true;
+              this.emitXrStatus();
+            }
+          } else {
+            this.worldRoot.visible = false;
+            if (f.hasPlane) {
+              this.xrReticle.visible = true;
+              this.xrReticle.matrix.fromArray(f.reticleMatrix);
+            } else {
+              this.xrReticle.visible = false;
+            }
+          }
+        }
+      }
+    } else if (!this.chaserSystem.isActive()) {
+      // CRITICAL: Only run OrbitControls.update() when NOT in Storm Chaser Mode,
+      // otherwise OrbitControls overwrites camera.position back to 56 units up in the sky!
       this.controls.update();
     }
     this.renderer.render(this.scene, this.camera);
@@ -1324,6 +2073,28 @@ export class SceneManager {
   public dispose() {
     this.isDisposed = true;
     cancelAnimationFrame(this.animFrameId);
+    this.renderer.setAnimationLoop(null);
+    if (this.xrSession) {
+      void this.xrSession.end().catch(() => {});
+      this.xrSession = null;
+    }
+    if (this.nativeArCoreActive) {
+      void getNativeArCorePlugin()?.stopSession?.();
+      this.nativeArCoreActive = false;
+      document.documentElement.style.background = '';
+      document.body.style.background = '';
+      const rootEl = document.getElementById('root');
+      if (rootEl) rootEl.style.background = '';
+    }
+    if (this.arVideoStream) {
+      this.arVideoStream.getTracks().forEach((t) => t.stop());
+      this.arVideoStream = null;
+    }
+    if (this.arVideoEl) {
+      this.arVideoEl.srcObject = null;
+      this.arVideoEl.remove();
+      this.arVideoEl = null;
+    }
     this.renderer.domElement.removeEventListener(
       'webglcontextlost',
       this.handleContextLost

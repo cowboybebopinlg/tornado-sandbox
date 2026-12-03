@@ -5,7 +5,7 @@ This checklist tracks the remaining native Android, asset, and Play Console step
 ## 1. Capacitor Android Wrapper (API 35+)
 - [x] Install Capacitor & plugins in `tornado-sandbox/`:
   `@capacitor/core`, `@capacitor/cli`, `@capacitor/android`, `@capacitor/app`, `@capgo/native-purchases`.
-- [x] Initialize `capacitor.config.json` (`com.emstudios.tornadoalley`, `webDir: "dist"`) and add `android/` (`compileSdkVersion = 36`, `targetSdkVersion = 35`).
+- [x] Initialize `capacitor.config.json` (`com.emstudios.tornadoalley`, `webDir: "dist"`) and add `android/` (`compileSdkVersion = 36`, `targetSdkVersion = 36`).
 - [x] Build with paywall enabled for Play Store (`VITE_ENABLE_PAYWALL=true npm run build && npx cap sync android`).
 - [ ] Test on a physical Android device via USB (`adb`) — verify:
   - Hardware Back button closes modals / returns to Storm Selector.

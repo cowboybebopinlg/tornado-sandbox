@@ -4,6 +4,7 @@
 
 import { Suspense, lazy, useCallback, useEffect, useRef, useState } from 'react';
 import { ControlDrawer } from './components/ControlDrawer';
+import type { DrawerTab } from './components/ResizableDrawer';
 import { StormSelectorModal } from './components/StormSelectorModal';
 import { HISTORICAL_TORNADOES } from './data/historicalTornadoes';
 import type { SceneManager, XrStatus } from './engine/SceneManager';
@@ -38,9 +39,9 @@ const MissionLogModal = lazy(() =>
     default: m.MissionLogModal,
   }))
 );
-const HamburgerMenuDrawer = lazy(() =>
-  import('./components/HamburgerMenuDrawer').then((m) => ({
-    default: m.HamburgerMenuDrawer,
+const ResizableDrawer = lazy(() =>
+  import('./components/ResizableDrawer').then((m) => ({
+    default: m.ResizableDrawer,
   }))
 );
 const AppSettingsModal = lazy(() =>
@@ -140,6 +141,7 @@ export function App() {
   const [isSelectorOpen, setIsSelectorOpen] = useState(true);
   const [isStormDetailsOpen, setIsStormDetailsOpen] = useState(false);
   const [isMenuOpen, setIsMenuOpen] = useState(false);
+  const [drawerTab, setDrawerTab] = useState<DrawerTab>('storm');
   const [isSettingsOpen, setIsSettingsOpen] = useState(false);
   const [isCreditsOpen, setIsCreditsOpen] = useState(false);
   const [isScrapbookOpen, setIsScrapbookOpen] = useState(false);
@@ -778,12 +780,27 @@ export function App() {
           onClose={() => setIsStormDetailsOpen(false)}
         />
 
-        <HamburgerMenuDrawer
+        <ResizableDrawer
           isOpen={isMenuOpen}
+          activeTab={drawerTab}
+          onChangeTab={setDrawerTab}
+          onClose={() => setIsMenuOpen(false)}
           selectedTornado={selectedTornado}
+          weather={weather}
+          onChangeWeather={handleWeatherChange}
+          terrain={terrain}
+          onChangeTerrain={handleTerrainChange}
+          overlayMode={overlayMode}
+          onChangeOverlay={handleOverlayChange}
+          telemetry={telemetry}
+          isMuted={isMuted}
           photoCount={photos.length}
           missionCount={unlockedMissions.length}
-          onClose={() => setIsMenuOpen(false)}
+          xrStatus={xrStatus}
+          onToggleMute={handleToggleMute}
+          onRecenterCamera={() => engineRef.current?.recenterCamera()}
+          onResetTown={() => engineRef.current?.resetProps()}
+          onToggleXrTabletop={() => void handleToggleXrTabletop()}
           onOpenCurrentStormDetails={() => setIsStormDetailsOpen(true)}
           onOpenStormArchive={() => setIsSelectorOpen(true)}
           onOpenSettings={() => setIsSettingsOpen(true)}
@@ -869,10 +886,16 @@ export function App() {
           isSandbox={isSandbox}
           onToggleSandbox={handleToggleSandbox}
           isChaserMode={isChaserMode}
-          onToggleChaserMode={handleToggleChaserMode}
+          onToggleChaserMode={() => {
+            setIsMenuOpen(false);
+            handleToggleChaserMode();
+          }}
           isFirstPersonMode={isFirstPersonMode}
           isPlacingFirstPerson={isPlacingFirstPerson}
-          onToggleFirstPersonMode={handleToggleFirstPersonMode}
+          onToggleFirstPersonMode={() => {
+            setIsMenuOpen(false);
+            handleToggleFirstPersonMode();
+          }}
           onCancelPlaceFirstPerson={() => {
             setIsPlacingFirstPerson(false);
             engineRef.current?.setFirstPersonPlacementMode(null);
@@ -885,18 +908,9 @@ export function App() {
           onChaserThrottle={(t) => engineRef.current?.setChaserThrottle(t)}
           onChaserSteering={(s) => engineRef.current?.setChaserSteering(s)}
           onChaserSnapToRoad={() => engineRef.current?.snapChaserToRoad()}
-          onRecenterCamera={() => engineRef.current?.recenterCamera()}
           weather={weather}
-          onChangeWeather={handleWeatherChange}
-          terrain={terrain}
-          onChangeTerrain={handleTerrainChange}
-          overlayMode={overlayMode}
-          onChangeOverlay={handleOverlayChange}
           telemetry={telemetry}
-          onResetTown={() => engineRef.current?.resetProps()}
           isMuted={isMuted}
-          photoCount={photos.length}
-          missionCount={unlockedMissions.length}
           gyroEnabled={gyroEnabled}
           firstPersonZoom={firstPersonZoom}
           surveyReport={surveyReport}
@@ -908,13 +922,15 @@ export function App() {
           onToggleGyro={() => void handleEnableGyro(!gyroEnabled)}
           onRecalibrateGyro={() => gyroRef.current?.recalibrate()}
           onToggleMute={handleToggleMute}
-          onOpenMenu={() => setIsMenuOpen(true)}
-          onOpenScrapbook={() => setIsScrapbookOpen(true)}
-          onOpenMissions={() => setIsMissionsOpen(true)}
+          isDrawerOpen={isMenuOpen}
+          onOpenDrawer={() => setIsMenuOpen((prev) => !prev)}
+          onOpenStormTab={() => {
+            setDrawerTab('storm');
+            setIsMenuOpen(true);
+          }}
           onDeployProbe={handleDeployProbe}
           onSnapPhoto={handleSnapPhoto}
           xrStatus={xrStatus}
-          onToggleXrTabletop={() => void handleToggleXrTabletop()}
           onPlaceXrTabletop={() => engineRef.current?.placeTabletopAtReticle()}
           onRepositionXrTabletop={() => engineRef.current?.repositionXrTabletop()}
           onToggleXrLifeSize={() => void handleToggleXrLifeSize()}

@@ -4,9 +4,9 @@
  * Architecture:
  * - Single-app one-time non-consumable IAP (`pro_storm_archive`).
  * - On the public web demo (when `VITE_ENABLE_PAYWALL !== 'true'`), all features default to
- *   unlocked so GitHub Pages remains a full sandbox; in Play Store / paywall mode, 5 signature
- *   storms + Overhead 3D + Drive Truck are free, while the remaining 10 storms, Custom Outbreak
- *   Builder, First-Person Gyro Mode, and Weather Probes require Pro unlock.
+ *   unlocked so GitHub Pages remains a full sandbox; in Play Store / paywall mode, all 15
+ *   historical NOAA tornadoes & dossiers + Overhead 3D + Drive Truck are free, while Custom
+ *   Outbreak Builder, First-Person Gyro Mode, and Weather Probes require Pro unlock.
  * - Integrates with `@capgo/capacitor-native-purchases` (Google Play Billing v6+/v7+) when running
  *   inside a Capacitor Android/iOS container, while keeping a clean web preview fallback.
  */
@@ -72,6 +72,17 @@ function getNativePurchasesPlugin(): {
 
 export class EntitlementService {
   /**
+   * Returns true if custom content generation (Custom Outbreak Builder) should be shown.
+   * Hidden by default (`VITE_ENABLE_CUSTOM_CONTENT=true` to enable) until Pro IAP / LLC setup.
+   */
+  public static isCustomContentEnabled(): boolean {
+    return (
+      typeof import.meta !== 'undefined' &&
+      import.meta.env?.VITE_ENABLE_CUSTOM_CONTENT === 'true'
+    );
+  }
+
+  /**
    * Returns true if the paywall is active (`VITE_ENABLE_PAYWALL=true`).
    * Defaults to false on the GitHub Pages web build so all features are unlocked there.
    */
@@ -103,12 +114,12 @@ export class EntitlementService {
     }
   }
 
-  public static isStormUnlocked(stormId: string): boolean {
-    if (this.isProUnlocked()) return true;
-    return FREE_STORM_IDS.has(stormId);
+  public static isStormUnlocked(_stormId: string): boolean {
+    return true;
   }
 
-  public static isFeatureUnlocked(_feature: ProFeatureKey): boolean {
+  public static isFeatureUnlocked(feature: ProFeatureKey): boolean {
+    if (feature === 'all-storms') return true;
     return this.isProUnlocked();
   }
 

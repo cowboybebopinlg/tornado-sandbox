@@ -23,7 +23,6 @@ import {
   Car,
   Compass,
   Crosshair,
-  Eye,
   Hand,
   MapPin,
   Pause,
@@ -36,6 +35,11 @@ import {
   Wind,
   X,
 } from 'lucide-react';
+import {
+  CHASER_VEHICLES,
+  getChaserVehicleById,
+  type ChaserVehicleId,
+} from '../data/chaserVehicles';
 import type { XrStatus } from '../engine/SceneManager';
 import type {
   ChaserCameraView,
@@ -64,6 +68,8 @@ interface Props {
   onRelocateFirstPerson: () => void;
   chaserCameraView: ChaserCameraView;
   onChangeChaserCameraView: (view: ChaserCameraView) => void;
+  chaserVehicleId: ChaserVehicleId;
+  onChangeChaserVehicle: (id: ChaserVehicleId) => void;
   chaserAutoLook: boolean;
   onToggleChaserAutoLook: () => void;
   onChaserThrottle: (throttle: number) => void;
@@ -107,8 +113,8 @@ export const ControlDrawer: React.FC<Props> = ({
   onToggleFirstPersonMode,
   onCancelPlaceFirstPerson,
   onRelocateFirstPerson,
-  chaserCameraView,
-  onChangeChaserCameraView,
+  chaserVehicleId,
+  onChangeChaserVehicle,
   chaserAutoLook,
   onToggleChaserAutoLook,
   onChaserThrottle,
@@ -137,21 +143,12 @@ export const ControlDrawer: React.FC<Props> = ({
   onExitXr,
 }) => {
   const [fpSettingsOpen, setFpSettingsOpen] = useState(false);
+  const [garageOpen, setGarageOpen] = useState(false);
 
-  const activeChaserView = telemetry.chaser.active
-    ? telemetry.chaser.cameraView
-    : chaserCameraView;
+  const activeVehicle = getChaserVehicleById(chaserVehicleId);
 
   return (
     <>
-      {/* 0. FIRST-PERSON PICKUP WINDSHIELD COCKPIT OVERLAY (Subtle A-Pillar Vignette Only) */}
-      {isChaserMode && !isFirstPersonMode && activeChaserView === 'dash' && (
-        <div className="pointer-events-none fixed inset-0 z-10 overflow-hidden">
-          <div className="absolute inset-y-0 left-0 w-3 bg-gradient-to-r from-slate-950/75 to-transparent sm:w-8" />
-          <div className="absolute inset-y-0 right-0 w-3 bg-gradient-to-l from-slate-950/75 to-transparent sm:w-8" />
-        </div>
-      )}
-
       {/* 0b. DEDICATED FIRST-PERSON GYRO & STORM PHOTOGRAPHER MODE (Ultra-Clean Viewfinder) */}
       {isFirstPersonMode && (
         <div className="pointer-events-none fixed inset-0 z-30">
@@ -438,66 +435,115 @@ export const ControlDrawer: React.FC<Props> = ({
               </span>
             </div>
 
-            <div className="pointer-events-auto flex shrink-0 items-center gap-1 sm:gap-1.5">
-              {/* Dash vs Truck Toggle */}
-              <div className="flex rounded-full border border-white/15 bg-slate-950/80 p-0.5 backdrop-blur-md">
-                <button
-                  onClick={() => onChangeChaserCameraView('dash')}
-                  className={`flex items-center gap-1 rounded-full px-2.5 py-1 text-[11px] font-black transition ${
-                    activeChaserView === 'dash'
-                      ? 'bg-sky-400 text-slate-950'
-                      : 'text-slate-300'
-                  }`}
-                >
-                  <Eye className="h-3 w-3" />
-                  Dash
-                </button>
-                <button
-                  onClick={() => onChangeChaserCameraView('chase')}
-                  className={`flex items-center gap-1 rounded-full px-2.5 py-1 text-[11px] font-black transition ${
-                    activeChaserView === 'chase'
-                      ? 'bg-amber-400 text-slate-950'
-                      : 'text-slate-300'
-                  }`}
-                >
-                  <Camera className="h-3 w-3" />
-                  Truck
-                </button>
-              </div>
+            <div className="pointer-events-auto flex shrink-0 items-center gap-1.5">
+              {/* Vehicle Garage Selector */}
+              <button
+                onClick={() => setGarageOpen((prev) => !prev)}
+                className={`flex h-9 items-center gap-1.5 rounded-lg border px-2.5 text-[11px] font-black transition active:scale-95 ${
+                  garageOpen
+                    ? 'border-sky-300/70 bg-sky-500 text-slate-950'
+                    : 'border-slate-700/70 bg-[#131b2b]/95 text-slate-100 hover:border-sky-400/60'
+                }`}
+                title="Switch Chaser Vehicle"
+              >
+                <Car className="h-3.5 w-3.5" />
+                <span className="hidden sm:inline">{activeVehicle.name}</span>
+                <span className="sm:hidden">Garage</span>
+              </button>
 
               <button
                 onClick={onToggleChaserAutoLook}
-                className={`flex h-8 w-8 items-center justify-center rounded-full border backdrop-blur-md transition ${
+                className={`flex h-9 w-9 items-center justify-center rounded-lg border transition active:scale-95 ${
                   chaserAutoLook
-                    ? 'border-sky-400 bg-sky-500/25 text-sky-300'
-                    : 'border-white/15 bg-slate-950/80 text-slate-300'
+                    ? 'border-sky-300/70 bg-sky-500 text-slate-950'
+                    : 'border-slate-700/70 bg-[#131b2b]/95 text-slate-200 hover:border-sky-400/60'
                 }`}
                 title="Lock View on Tornado"
               >
-                <Crosshair className="h-3.5 w-3.5" />
+                <Crosshair className="h-4 w-4" />
               </button>
 
               <button
                 onClick={onToggleMute}
-                className="flex h-8 w-8 items-center justify-center rounded-full border border-white/15 bg-slate-950/80 text-slate-200 backdrop-blur-md"
+                className="flex h-9 w-9 items-center justify-center rounded-lg border border-slate-700/70 bg-[#131b2b]/95 text-slate-200 transition hover:border-sky-400/60 active:scale-95"
                 title={isMuted ? 'Unmute Audio' : 'Mute Audio'}
               >
                 {isMuted ? (
-                  <VolumeX className="h-3.5 w-3.5 text-slate-400" />
+                  <VolumeX className="h-4 w-4 text-slate-400" />
                 ) : (
-                  <Volume2 className="h-3.5 w-3.5 text-emerald-300" />
+                  <Volume2 className="h-4 w-4 text-emerald-300" />
                 )}
               </button>
 
               <button
-                onClick={onToggleChaserMode}
-                className="flex h-8 w-8 items-center justify-center rounded-full border border-rose-400/40 bg-slate-950/85 text-rose-300 backdrop-blur-md active:scale-95"
-                title="Exit Drive Truck"
+                onClick={() => {
+                  setGarageOpen(false);
+                  onToggleChaserMode();
+                }}
+                className="flex h-9 w-9 items-center justify-center rounded-lg border border-rose-500/40 bg-[#131b2b]/95 text-rose-300 transition hover:border-rose-400 active:scale-95"
+                title="Exit Storm Chaser"
               >
                 <X className="h-4 w-4" />
               </button>
             </div>
           </div>
+
+          {/* Anchored Vehicle Garage Popover */}
+          {garageOpen && (
+            <div className="pointer-events-auto fixed top-14 right-2 z-40 flex max-h-[72dvh] w-[min(92vw,340px)] flex-col rounded-xl border border-slate-700/80 bg-[#0b111d]/95 p-3 shadow-2xl backdrop-blur-xl sm:top-16 sm:right-4">
+              <div className="mb-2 flex shrink-0 items-center justify-between border-b border-white/10 pb-1.5">
+                <span className="text-[11px] font-black uppercase tracking-wider text-sky-300">
+                  Chaser Garage ({CHASER_VEHICLES.length})
+                </span>
+                <button
+                  onClick={() => setGarageOpen(false)}
+                  className="flex h-6 w-6 items-center justify-center rounded-md bg-slate-800 text-slate-300 hover:text-white"
+                  aria-label="Close Garage"
+                >
+                  <X className="h-3.5 w-3.5" />
+                </button>
+              </div>
+              <div className="doppler-scrollbar space-y-2 overflow-y-auto pr-1">
+                {CHASER_VEHICLES.map((v) => {
+                  const selected = v.id === chaserVehicleId;
+                  return (
+                    <button
+                      key={v.id}
+                      onClick={() => {
+                        onChangeChaserVehicle(v.id);
+                        setGarageOpen(false);
+                      }}
+                      className={`w-full rounded-lg border p-2.5 text-left transition active:scale-[0.99] ${
+                        selected
+                          ? 'border-sky-300/70 bg-sky-500/15'
+                          : 'border-slate-700/70 bg-[#131b2b] hover:border-sky-400/50'
+                      }`}
+                    >
+                      <div className="flex items-center justify-between gap-2">
+                        <div>
+                          <div className="text-xs font-black text-white">
+                            {v.name}
+                          </div>
+                          <div className="text-[10px] text-slate-400">
+                            {v.subtitle}
+                          </div>
+                        </div>
+                        <span className="rounded bg-slate-900 px-1.5 py-0.5 font-mono text-[10px] font-black text-sky-300">
+                          {v.topSpeedMph} MPH
+                        </span>
+                      </div>
+                      <div className="mt-2 grid grid-cols-4 gap-1.5 text-[9px] font-bold text-slate-300">
+                        <StatMini label="SPD" value={v.ratings.speed} />
+                        <StatMini label="AGL" value={v.ratings.agility} />
+                        <StatMini label="OFF" value={v.ratings.offroad} />
+                        <StatMini label="WND" value={v.ratings.windGrip} />
+                      </div>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          )}
 
           <div className="pointer-events-none fixed inset-x-0 bottom-0 z-30 flex flex-col items-center p-2.5 sm:p-4">
             {/* Single Context Alert Banner (Airborne OR Probe Intercept OR Danger Zone) */}
@@ -759,4 +805,22 @@ const DockButton: React.FC<{
     <Icon className="h-4 w-4" />
     <span className="text-[10px] font-bold uppercase tracking-wider">{label}</span>
   </button>
+);
+
+const StatMini: React.FC<{ label: string; value: number }> = ({
+  label,
+  value,
+}) => (
+  <div>
+    <div className="flex justify-between">
+      <span>{label}</span>
+      <span className="text-sky-300">{value}</span>
+    </div>
+    <div className="mt-0.5 h-1 w-full overflow-hidden rounded-full bg-slate-800">
+      <div
+        className="h-full rounded-full bg-sky-400"
+        style={{ width: `${Math.min(100, value * 10)}%` }}
+      />
+    </div>
+  </div>
 );

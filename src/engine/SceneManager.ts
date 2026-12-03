@@ -577,6 +577,10 @@ export class SceneManager {
     this.chaserSystem.setCameraView(view);
   }
 
+  public setChaserVehicle(vehicleId: string) {
+    this.chaserSystem.setVehicle(vehicleId);
+  }
+
   public setChaserThrottle(throttle: number) {
     this.chaserSystem.setThrottle(throttle);
   }

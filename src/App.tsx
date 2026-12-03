@@ -6,6 +6,7 @@ import { Suspense, lazy, useCallback, useEffect, useRef, useState } from 'react'
 import { ControlDrawer } from './components/ControlDrawer';
 import type { DrawerTab } from './components/ResizableDrawer';
 import { StormSelectorModal } from './components/StormSelectorModal';
+import type { ChaserVehicleId } from './data/chaserVehicles';
 import { HISTORICAL_TORNADOES } from './data/historicalTornadoes';
 import type { SceneManager, XrStatus } from './engine/SceneManager';
 import { EntitlementService } from './services/EntitlementService';
@@ -174,6 +175,8 @@ export function App() {
   const [isPlacingFirstPerson, setIsPlacingFirstPerson] = useState(false);
   const [chaserCameraView, setChaserCameraView] =
     useState<ChaserCameraView>('chase');
+  const [chaserVehicleId, setChaserVehicleId] =
+    useState<ChaserVehicleId>('chaser-pickup');
   const [chaserAutoLook, setChaserAutoLook] = useState(false);
   const [overlayMode, setOverlayMode] =
     useState<WeatherOverlayMode>(INITIAL_OVERLAY);
@@ -485,6 +488,7 @@ export function App() {
       ) {
         const drivingView =
           chaserCameraView === 'first-person' ? 'chase' : chaserCameraView;
+        engine.setChaserVehicle(chaserVehicleId);
         engine.setStormChaserMode(true, drivingView);
       } else if (activeConfig?.mode === 'first-person') {
         engine.setStormChaserMode(false);
@@ -903,6 +907,11 @@ export function App() {
           onRelocateFirstPerson={handleStartFirstPersonPlacement}
           chaserCameraView={chaserCameraView}
           onChangeChaserCameraView={handleChangeChaserCameraView}
+          chaserVehicleId={chaserVehicleId}
+          onChangeChaserVehicle={(id) => {
+            setChaserVehicleId(id);
+            engineRef.current?.setChaserVehicle(id);
+          }}
           chaserAutoLook={chaserAutoLook}
           onToggleChaserAutoLook={handleToggleChaserAutoLook}
           onChaserThrottle={(t) => engineRef.current?.setChaserThrottle(t)}

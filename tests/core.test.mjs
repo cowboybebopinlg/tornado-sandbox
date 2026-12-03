@@ -40,8 +40,8 @@ test('GeoProjection computes valid Slippy Map fractional tiles', () => {
   assert.ok(tile.tileY > 0 && tile.tileY < 4096);
 });
 
-test('All 15 historical tornadoes have valid paths and EF ratings', () => {
-  assert.equal(HISTORICAL_TORNADOES.length, 15);
+test('All 21 historical tornadoes have valid paths and EF ratings', () => {
+  assert.equal(HISTORICAL_TORNADOES.length, 21);
   for (const storm of HISTORICAL_TORNADOES) {
     assert.ok(storm.id.length > 0);
     assert.ok(storm.efRating >= 0 && storm.efRating <= 5);
@@ -50,15 +50,17 @@ test('All 15 historical tornadoes have valid paths and EF ratings', () => {
   }
 });
 
-test('EntitlementService defines 5 free storms and valid Pro product ID', () => {
+test('EntitlementService keeps all historical storms free and defines valid Pro product ID', () => {
   assert.equal(PRO_PRODUCT_ID, 'pro_storm_archive');
   assert.equal(FREE_STORM_IDS.size, 5);
-  for (const freeId of FREE_STORM_IDS) {
-    assert.ok(
-      HISTORICAL_TORNADOES.some((s) => s.id === freeId),
-      `Free storm ${freeId} must exist in HISTORICAL_TORNADOES`
+  for (const storm of HISTORICAL_TORNADOES) {
+    assert.equal(
+      EntitlementService.isStormUnlocked(storm.id),
+      true,
+      `Historical storm ${storm.id} must be free`
     );
   }
+  assert.equal(EntitlementService.isFeatureUnlocked('all-storms'), true);
   assert.equal(EntitlementService.isPaywallEnforced(), false);
   assert.equal(EntitlementService.isProUnlocked(), true);
 });

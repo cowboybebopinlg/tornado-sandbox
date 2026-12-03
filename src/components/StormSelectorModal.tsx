@@ -72,7 +72,9 @@ const TURNSTILE_ITEMS: TurnstileItem[] = [
   ...HISTORICAL_TORNADOES.map(
     (storm): TurnstileItem => ({ kind: 'storm', storm })
   ),
-  { kind: 'custom-builder' },
+  ...(EntitlementService.isCustomContentEnabled()
+    ? [{ kind: 'custom-builder' as const }]
+    : []),
   { kind: 'us-map' },
 ];
 
@@ -333,8 +335,16 @@ export const StormSelectorModal: React.FC<StormSelectorModalProps> = ({
                           )}
                         </div>
                         <div>
-                          <div className="text-xs font-black uppercase tracking-wider text-amber-300">
-                            {isCustom ? 'Sandbox Creator' : 'Geographic Explorer'}
+                          <div className="flex items-center justify-center gap-2 text-xs font-black uppercase tracking-wider text-amber-300">
+                            <span>
+                              {isCustom ? 'Sandbox Creator' : 'Geographic Explorer'}
+                            </span>
+                            {isCustom &&
+                              !EntitlementService.isFeatureUnlocked('custom-outbreak') && (
+                                <span className="rounded border border-amber-400/40 bg-amber-500/20 px-2 py-0.5 font-mono text-[10px] font-black text-amber-300">
+                                  PRO
+                                </span>
+                              )}
                           </div>
                           <h3 className="mt-1 text-2xl font-black text-white">
                             {isCustom ? 'Build a Storm' : 'U.S. Storm Map'}
@@ -342,7 +352,7 @@ export const StormSelectorModal: React.FC<StormSelectorModalProps> = ({
                           <p className="mt-2 text-xs leading-relaxed text-slate-300">
                             {isCustom
                               ? 'Draw your own tornado path on real maps, pick an EF rating, and chase it!'
-                              : 'Explore all 15 historical tornadoes pinned across Tornado Alley & Dixie Alley.'}
+                              : `Explore all ${HISTORICAL_TORNADOES.length} historical tornadoes pinned across the U.S.`}
                           </p>
                         </div>
                         {isCenter ? (

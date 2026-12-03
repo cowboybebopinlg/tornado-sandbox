@@ -25,41 +25,36 @@
 
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
+import {
+  CHASER_VEHICLES,
+  getChaserVehicleById,
+  type ChaserVehicleId,
+  type ChaserVehicleSpec,
+} from '../data/chaserVehicles';
 import type { ChaserCameraView, StormChaserTelemetry } from '../types/sandbox';
 import type { RoadNetworkSystem } from './RoadNetworkSystem';
 
 /**
- * Life-size pickup scale relative to highway lanes and roadside houses.
+ * Life-size vehicle scale relative to highway lanes and roadside houses.
  */
 const TRUCK_SCALE = 0.085;
 
-/**
- * Calibrated world-space speeds (`11.0 world units = 1.0 mile`).
- * Top highway speed of 1.05 units/sec corresponds to 85 MPH on the chaser speedometer
- * and lets the player comfortably steer along highways and intersections!
- */
-const MAX_ROAD_SPEED_UNITS = 0.525; // 85 MPH on paved highways (50% reduced world speed)
-const MAX_OFFROAD_SPEED_UNITS = 0.275; // 45 MPH off-road in dirt/grass
-const ENGINE_FORCE = 0.95; // Smooth, progressive ~3.5s 0-60 MPH acceleration
-const BRAKE_FORCE = 2.4; // Crisp hydraulic disc braking
-const REVERSE_FORCE = 0.65;
-const AERO_DRAG_COEFF = 0.22;
-const ROLLING_RESIST_ROAD = 0.22;
-const ROLLING_RESIST_DIRT = 0.58;
+const AERO_DRAG_COEFF = 0.20;
+const ROLLING_RESIST_ROAD = 0.20;
+const ROLLING_RESIST_DIRT = 0.50;
 const GRAVITY_UNITS = 4.8;
 
 export class StormChaserSystem {
   private truckGroup: THREE.Group;
-  private dashCabRoot: THREE.Object3D | null = null;
-  private exteriorTruckRoot: THREE.Object3D | null = null;
+  private vehicleModelSlot: THREE.Group;
+  private activeVehicle: ChaserVehicleSpec = CHASER_VEHICLES[0];
   private steeringWheelNode: THREE.Object3D | null = null;
   private radarDishNode: THREE.Object3D | null = null;
   private wheelNodes: THREE.Object3D[] = [];
   private cabLight!: THREE.PointLight;
   private headlightBeam!: THREE.SpotLight;
   private headlightTarget!: THREE.Object3D;
-  private lightbarAmberMat!: THREE.MeshBasicMaterial;
-  private lightbarBlueMat!: THREE.MeshBasicMaterial;
+  private modelLoadToken = 0;
 
   private active = false;
   private cameraView: ChaserCameraView = 'chase';
@@ -130,140 +125,162 @@ export class StormChaserSystem {
     this.headlightBeam.target = this.headlightTarget;
     this.truckGroup.add(this.headlightBeam);
 
-    const strobeGeo = new THREE.BoxGeometry(0.46, 0.14, 0.22);
-    this.lightbarAmberMat = new THREE.MeshBasicMaterial({ color: '#f59e0b' });
-    this.lightbarBlueMat = new THREE.MeshBasicMaterial({ color: '#38bdf8' });
-    const leftStrobe = new THREE.Mesh(strobeGeo, this.lightbarAmberMat);
-    leftStrobe.position.set(-0.28, 1.88, -0.2);
-    const rightStrobe = new THREE.Mesh(strobeGeo, this.lightbarBlueMat);
-    rightStrobe.position.set(0.28, 1.88, -0.2);
-    this.truckGroup.add(leftStrobe, rightStrobe);
+    this.vehicleModelSlot = new THREE.Group();
+    this.truckGroup.add(this.vehicleModelSlot);
 
-    this.buildProceduralFallbackHierarchy();
-    this.loadMultiNodeGlbModel();
+    this.setVehicle(this.activeVehicle.id);
   }
 
-  private loadMultiNodeGlbModel() {
+  public getVehicleId(): ChaserVehicleId {
+    return this.activeVehicle.id;
+  }
+
+  public setVehicle(vehicleId: string) {
+    this.activeVehicle = getChaserVehicleById(vehicleId);
+    const loadToken = ++this.modelLoadToken;
+
+    this.clearVehicleSlot();
+    this.buildProceduralVehicleMesh(this.activeVehicle);
+
     const loader = new GLTFLoader();
-    const modelUrl = `${import.meta.env.BASE_URL}models/chaser_pickup.glb`;
-    loader.load(
-      modelUrl,
-      (gltf) => {
-        gltf.scene.traverse((child) => {
-          if ((child as THREE.Mesh).isMesh) {
-            const mesh = child as THREE.Mesh;
-            mesh.material = new THREE.MeshStandardMaterial({
-              vertexColors: true,
-              roughness: 0.85,
-              metalness: 0.05,
-              flatShading: true,
-            });
-          }
-        });
-
-        const fallback = this.truckGroup.getObjectByName('FallbackRoot');
-        if (fallback) {
-          this.truckGroup.remove(fallback);
-        }
-
-        this.dashCabRoot = gltf.scene;
-        this.dashCabRoot.visible = this.cameraView === 'dash' || !this.exteriorTruckRoot;
-        this.truckGroup.add(gltf.scene);
-
-        this.steeringWheelNode =
-          gltf.scene.getObjectByName('SteeringWheel') ?? null;
-        if (this.steeringWheelNode) {
-          this.steeringWheelNode.rotation.x = -0.35;
-        }
-        this.radarDishNode = gltf.scene.getObjectByName('RadarDish') ?? null;
-
-        const fl = gltf.scene.getObjectByName('WheelFL');
-        const fr = gltf.scene.getObjectByName('WheelFR');
-        const rl = gltf.scene.getObjectByName('WheelRL');
-        const rr = gltf.scene.getObjectByName('WheelRR');
-        if (fl && fr && rl && rr) {
-          this.wheelNodes = [fl, fr, rl, rr];
-        }
-      },
-      undefined,
-      () => {
-        // Keep procedural hierarchy if offline
-      }
-    );
-
-    // Also load the detailed Kenney CC0 red pickup truck for exterior 3rd-Person & 1st-Person views
-    const extUrl = `${import.meta.env.BASE_URL}models/racing/vehicle_truck_red.glb`;
+    const extUrl = `${import.meta.env.BASE_URL}${this.activeVehicle.modelUrl}`;
+    const targetLen = this.activeVehicle.targetLocalLength;
+    const rotY = this.activeVehicle.modelRotationY;
     loader.load(
       extUrl,
       (gltf) => {
+        if (loadToken !== this.modelLoadToken) return;
         const ext = gltf.scene;
-        ext.scale.setScalar(2.65);
-        ext.rotation.y = Math.PI;
-        ext.visible = this.cameraView !== 'dash';
-        this.exteriorTruckRoot = ext;
-        this.truckGroup.add(ext);
-        if (this.dashCabRoot) {
-          this.dashCabRoot.visible = this.cameraView === 'dash';
+        ext.rotation.y = rotY;
+        ext.updateMatrixWorld(true);
+
+        // Auto-normalize any Sketchfab/Kenney GLB to exact highway lane scale
+        const rawBox = new THREE.Box3().setFromObject(ext);
+        const rawSize = new THREE.Vector3();
+        rawBox.getSize(rawSize);
+        if (rawSize.x > rawSize.z * 1.15) {
+          ext.rotation.y += Math.PI / 2;
+          ext.updateMatrixWorld(true);
+          rawBox.setFromObject(ext);
+          rawBox.getSize(rawSize);
         }
+        const horizMax = Math.max(rawSize.x, rawSize.z, 0.001);
+        const normScale = targetLen / horizMax;
+        ext.scale.multiplyScalar(normScale);
+        ext.updateMatrixWorld(true);
+
+        const scaledBox = new THREE.Box3().setFromObject(ext);
+        const center = new THREE.Vector3();
+        scaledBox.getCenter(center);
+        ext.position.x -= center.x;
+        ext.position.z -= center.z;
+        ext.position.y -= scaledBox.min.y;
+
+        this.clearVehicleSlot();
+        this.vehicleModelSlot.add(ext);
       },
       undefined,
       () => {
-        // Fallback to dashCabRoot if offline
+        // Keep tailored procedural vehicle mesh when GLB is unavailable
       }
     );
   }
 
-  private buildProceduralFallbackHierarchy() {
-    const root = new THREE.Group();
-    root.name = 'FallbackRoot';
+  private clearVehicleSlot() {
+    while (this.vehicleModelSlot.children.length > 0) {
+      this.vehicleModelSlot.remove(this.vehicleModelSlot.children[0]);
+    }
+    this.wheelNodes = [];
+    this.steeringWheelNode = null;
+    this.radarDishNode = null;
+  }
 
-    const redMat = new THREE.MeshStandardMaterial({
-      color: '#dc2626',
-      roughness: 0.35,
-      metalness: 0.25,
+  private buildProceduralVehicleMesh(spec: ChaserVehicleSpec) {
+    const root = new THREE.Group();
+    root.name = 'ProceduralVehicleRoot';
+
+    const bodyMat = new THREE.MeshStandardMaterial({
+      color: spec.bodyColor,
+      roughness: 0.32,
+      metalness: 0.3,
     });
     const darkMat = new THREE.MeshStandardMaterial({
       color: '#1e293b',
-      roughness: 0.7,
+      roughness: 0.75,
     });
-    const chromeMat = new THREE.MeshStandardMaterial({
-      color: '#e2e8f0',
-      roughness: 0.25,
-      metalness: 0.8,
+    const glassMat = new THREE.MeshStandardMaterial({
+      color: '#0f172a',
+      roughness: 0.15,
+      metalness: 0.6,
+    });
+    const wheelMat = new THREE.MeshStandardMaterial({
+      color: '#090d16',
+      roughness: 0.85,
     });
 
-    const hood = new THREE.Mesh(
-      new THREE.BoxGeometry(1.86, 0.24, 1.55),
-      redMat
-    );
-    hood.position.set(0, 0.86, -1.55);
-    const dash = new THREE.Mesh(
-      new THREE.BoxGeometry(1.68, 0.36, 0.48),
-      darkMat
-    );
-    dash.position.set(0, 0.96, -0.72);
-    const bed = new THREE.Mesh(new THREE.BoxGeometry(1.86, 0.56, 1.85), redMat);
-    bed.position.set(0, 0.74, 1.65);
-    root.add(hood, dash, bed);
+    const isLow = spec.bodyStyle === 'muscle' || spec.bodyStyle === 'hatchback';
+    const chassisY = isLow ? 0.56 : 0.74;
+    const chassisH = isLow ? 0.52 : 0.64;
+    const bodyLen =
+      spec.bodyStyle === 'hatchback' ? 3.9 : spec.bodyStyle === 'muscle' ? 4.65 : 4.55;
 
-    const steer = new THREE.Mesh(
-      new THREE.TorusGeometry(0.21, 0.032, 10, 20),
-      darkMat
+    const chassis = new THREE.Mesh(
+      new THREE.BoxGeometry(1.9, chassisH, bodyLen),
+      bodyMat
     );
-    steer.position.set(-0.38, 1.12, -0.42);
-    steer.rotation.x = -0.35;
-    root.add(steer);
-    this.steeringWheelNode = steer;
+    chassis.position.set(0, chassisY, 0);
+    root.add(chassis);
 
-    const dish = new THREE.Mesh(
-      new THREE.SphereGeometry(0.45, 12, 10),
-      chromeMat
+    const cabinLen =
+      spec.bodyStyle === 'suv'
+        ? 2.55
+        : spec.bodyStyle === 'hatchback'
+        ? 2.25
+        : spec.bodyStyle === 'muscle'
+        ? 1.85
+        : 1.55;
+    const cabinZ =
+      spec.bodyStyle === 'pickup' ? -0.35 : spec.bodyStyle === 'suv' ? 0.35 : 0.2;
+    const cabin = new THREE.Mesh(
+      new THREE.BoxGeometry(1.68, isLow ? 0.48 : 0.62, cabinLen),
+      glassMat
     );
-    dish.position.set(0, 1.45, 1.65);
-    root.add(dish);
-    this.radarDishNode = dish;
+    cabin.position.set(0, chassisY + chassisH * 0.5 + (isLow ? 0.22 : 0.28), cabinZ);
+    root.add(cabin);
 
-    this.truckGroup.add(root);
+    const roof = new THREE.Mesh(
+      new THREE.BoxGeometry(1.62, 0.08, cabinLen * 0.88),
+      bodyMat
+    );
+    roof.position.set(0, cabin.position.y + (isLow ? 0.25 : 0.32), cabinZ);
+    root.add(roof);
+
+    if (spec.bodyStyle === 'pickup') {
+      const dish = new THREE.Mesh(
+        new THREE.SphereGeometry(0.42, 12, 10),
+        darkMat
+      );
+      dish.position.set(0, 1.4, 1.5);
+      root.add(dish);
+      this.radarDishNode = dish;
+    }
+
+    const wheelGeo = new THREE.CylinderGeometry(0.42, 0.42, 0.3, 14);
+    wheelGeo.rotateZ(Math.PI / 2);
+    const wheelPositions: [number, number, number][] = [
+      [-0.95, 0.42, -1.35],
+      [0.95, 0.42, -1.35],
+      [-0.95, 0.42, 1.35],
+      [0.95, 0.42, 1.35],
+    ];
+    for (const [wx, wy, wz] of wheelPositions) {
+      const w = new THREE.Mesh(wheelGeo, wheelMat);
+      w.position.set(wx, wy, wz);
+      root.add(w);
+      this.wheelNodes.push(w);
+    }
+
+    this.vehicleModelSlot.add(root);
   }
 
   public setCameraView(view: ChaserCameraView) {
@@ -629,11 +646,11 @@ export class StormChaserSystem {
     const distanceToTornadoMiles = Number((edgeDistWorld / 11.0).toFixed(2));
     const inDangerZone = distanceToTornadoMiles < 0.45;
 
-    // Smooth steering wheel response & 3D interior steering wheel / front tire rotation
+    // Snappy steering wheel response & front tire rotation
     this.steerAngle = THREE.MathUtils.lerp(
       this.steerAngle,
       this.steerInput,
-      Math.min(1, dt * 10)
+      Math.min(1, dt * 14)
     );
     if (this.steeringWheelNode) {
       this.steeringWheelNode.rotation.set(-0.35, 0, this.steerAngle * 0.92);
@@ -775,11 +792,12 @@ export class StormChaserSystem {
       this.vehiclePos.y = sampleHeight(this.vehiclePos.x, this.vehiclePos.z);
     } else {
       // ======================================================================
-      // PHASE B: CALIBRATED LIFE-SIZE HIGHWAY DRIVING & SUSPENSION PHYSICS
+      // PHASE B: VEHICLE-CALIBRATED HIGHWAY DRIVING & SUSPENSION PHYSICS
       // ======================================================================
+      const spec = this.activeVehicle;
       const maxSpeed = roadQuery.onPavedRoad
-        ? MAX_ROAD_SPEED_UNITS
-        : MAX_OFFROAD_SPEED_UNITS;
+        ? spec.maxRoadSpeedUnits
+        : spec.maxOffroadSpeedUnits;
       const rollingResist = roadQuery.onPavedRoad
         ? ROLLING_RESIST_ROAD
         : ROLLING_RESIST_DIRT;
@@ -789,17 +807,17 @@ export class StormChaserSystem {
       let netForce = 0;
       if (this.throttleInput > 0.05) {
         if (this.forwardVel < -0.04) {
-          netForce = this.throttleInput * BRAKE_FORCE;
+          netForce = this.throttleInput * spec.brakeForce;
         } else {
           const speedRatio = Math.min(1, Math.abs(this.forwardVel) / maxSpeed);
-          const torqueCurve = 1.15 - speedRatio * 0.55;
-          netForce = this.throttleInput * ENGINE_FORCE * torqueCurve;
+          const torqueCurve = 1.2 - speedRatio * 0.52;
+          netForce = this.throttleInput * spec.engineForce * torqueCurve;
         }
       } else if (this.throttleInput < -0.05) {
         if (this.forwardVel > 0.04) {
-          netForce = this.throttleInput * BRAKE_FORCE;
+          netForce = this.throttleInput * spec.brakeForce;
         } else {
-          netForce = this.throttleInput * REVERSE_FORCE;
+          netForce = this.throttleInput * spec.reverseForce;
         }
       }
 
@@ -831,19 +849,21 @@ export class StormChaserSystem {
         Math.min(1, dt * 10)
       );
 
-      // Realistic Highway Turning Radius
+      // Agile Cornering & Turn Authority
       let yawRate = 0;
       if (Math.abs(this.forwardVel) > 0.015) {
         const speedSign = Math.sign(this.forwardVel);
         const turnAuthority =
-          Math.min(1, Math.abs(this.forwardVel) / 0.22) *
-          (1 - Math.min(0.38, Math.abs(this.forwardVel) / (maxSpeed * 1.4)));
-        yawRate = this.steerAngle * 1.35 * speedSign * turnAuthority;
+          Math.min(1, Math.abs(this.forwardVel) / 0.16) *
+          (1 - Math.min(0.28, Math.abs(this.forwardVel) / (maxSpeed * 1.6)));
+        yawRate = this.steerAngle * spec.turnRate * speedSign * turnAuthority;
         this.vehicleYaw += yawRate * dt;
       }
 
-      const lateralGrip = roadQuery.onPavedRoad ? 10.0 : 4.5;
-      const centrifugalSlip = -yawRate * this.forwardVel * 0.14;
+      const lateralGrip = roadQuery.onPavedRoad
+        ? spec.lateralGrip
+        : spec.lateralGrip * 0.45;
+      const centrifugalSlip = -yawRate * this.forwardVel * spec.driftSlip;
       const distMilesPre =
         this.vehiclePos.distanceTo(tornadoPos) / 11.0;
       const rfdCrosswind =
@@ -851,6 +871,7 @@ export class StormChaserSystem {
           ? (1 - distMilesPre / 1.15) *
             (efScale / 5) *
             0.14 *
+            spec.windVulnerability *
             Math.sin(elapsed * 2.7 + this.vehiclePos.x * 0.2)
           : 0;
       this.lateralVel = THREE.MathUtils.lerp(
@@ -881,7 +902,9 @@ export class StormChaserSystem {
       let windRollTorque = 0;
       if (inDangerZone && efScale >= 1) {
         const pullIntensity =
-          (0.45 - distanceToTornadoMiles) * (0.45 + efScale * 0.16);
+          (0.45 - distanceToTornadoMiles) *
+          (0.45 + efScale * 0.16) *
+          spec.windVulnerability;
         const toStormX = (tornadoPos.x - this.vehiclePos.x) / (distWorld || 1);
         const toStormZ = (tornadoPos.z - this.vehiclePos.z) / (distWorld || 1);
         this.vehiclePos.x += toStormX * pullIntensity * dt;
@@ -897,7 +920,7 @@ export class StormChaserSystem {
       );
       const targetSuspRoll =
         THREE.MathUtils.clamp(
-          -this.steerAngle * (this.forwardVel / MAX_ROAD_SPEED_UNITS) * 0.12,
+          -this.steerAngle * (this.forwardVel / spec.maxRoadSpeedUnits) * 0.12,
           -0.13,
           0.13
         ) + windRollTorque;
@@ -957,15 +980,6 @@ export class StormChaserSystem {
     });
 
     this.truckGroup.visible = this.active && this.cameraView !== 'first-person';
-    // Alternate amber/blue roof strobe lightbar
-    const strobePhase = Math.floor(elapsed * 6) % 2 === 0;
-    this.lightbarAmberMat.color.set(strobePhase ? '#fbbf24' : '#451a03');
-    this.lightbarBlueMat.color.set(strobePhase ? '#082f49' : '#38bdf8');
-    if (this.dashCabRoot && this.exteriorTruckRoot) {
-      const isDash = this.cameraView === 'dash';
-      this.dashCabRoot.visible = isDash;
-      this.exteriorTruckRoot.visible = !isDash;
-    }
 
     const targetCam = new THREE.Vector3();
     const targetLook = new THREE.Vector3();
@@ -975,7 +989,7 @@ export class StormChaserSystem {
       this.smoothCamPos.copy(targetCam);
       this.smoothLookTarget.copy(targetLook);
     } else {
-      const camLerp = Math.min(1, dt * 12);
+      const camLerp = Math.min(1, dt * 16);
       this.smoothCamPos.lerp(targetCam, camLerp);
       this.smoothLookTarget.lerp(targetLook, camLerp);
     }
@@ -1011,12 +1025,17 @@ export class StormChaserSystem {
     // never get clipped by the near plane!
     const fpFov =
       this.firstPersonZoom === 6 ? 14 : this.firstPersonZoom === 3 ? 28 : 74;
+    const speedRatio = Math.min(
+      1,
+      Math.abs(this.forwardVel) / Math.max(0.1, this.activeVehicle.maxRoadSpeedUnits)
+    );
+    const chaseFov = 58 + speedRatio * 20;
     const desiredFov =
       this.cameraView === 'dash'
         ? 70
         : this.cameraView === 'first-person'
         ? fpFov
-        : 55;
+        : chaseFov;
     const desiredNear = 0.012;
     if (
       Math.abs(camera.fov - desiredFov) > 0.5 ||
@@ -1027,10 +1046,13 @@ export class StormChaserSystem {
       camera.updateProjectionMatrix();
     }
 
-    // Convert calibrated world velocity (max 1.05 units/sec) to 0-85 MPH speedometer readout
+    // Convert calibrated world velocity to vehicle-specific MPH speedometer readout
     const speedMph = this.isAirborneInVortex
       ? Math.round(65 + efScale * 25 + Math.sin(elapsed * 4) * 6)
-      : Math.round((Math.abs(this.forwardVel) / MAX_ROAD_SPEED_UNITS) * 85);
+      : Math.round(
+          (Math.abs(this.forwardVel) / this.activeVehicle.maxRoadSpeedUnits) *
+            this.activeVehicle.topSpeedMph
+        );
 
     let gearLabel = '1';
     let engineRpm = 850;

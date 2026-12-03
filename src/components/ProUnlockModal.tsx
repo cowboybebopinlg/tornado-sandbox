@@ -95,9 +95,9 @@ const ProUnlockModalContent: React.FC<Omit<ProUnlockModalProps, 'isOpen'>> = ({
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#070a10]/90 p-4 backdrop-blur-xl">
       <div className="doppler-panel w-full max-w-md overflow-hidden rounded-xl border-amber-500/40">
         <ConsoleHeader
-          eyebrow="Family Archive Pass"
-          title="Unlock Full Storm Archive"
-          subtitle="One-time purchase • No ads • No subscriptions"
+          eyebrow="Pro Creator Pass"
+          title="Unlock Custom Storm Studio"
+          subtitle="One-time purchase • All historical storms are free"
           accent="amber"
           rightSlot={
             <SecondaryButton size="sm" onClick={onClose} aria-label="Close">
@@ -110,15 +110,11 @@ const ProUnlockModalContent: React.FC<Omit<ProUnlockModalProps, 'isOpen'>> = ({
           <div className="space-y-2 rounded-lg border border-slate-700/60 bg-[#070a10]/80 p-3.5 text-slate-200">
             <div className="flex items-center gap-2">
               <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-400" />
-              <span>All 15 Historical NOAA Tornadoes & Dossiers</span>
+              <span>Build-Your-Own Custom Outbreak Designer</span>
             </div>
             <div className="flex items-center gap-2">
               <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-400" />
               <span>First-Person Gyro Photography Mode</span>
-            </div>
-            <div className="flex items-center gap-2">
-              <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-400" />
-              <span>Build-Your-Own Custom Outbreak Designer</span>
             </div>
             <div className="flex items-center gap-2">
               <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-400" />

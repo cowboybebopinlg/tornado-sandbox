@@ -1121,6 +1121,426 @@ export const HISTORICAL_TORNADOES: HistoricalTornado[] = [
       { x: 34, z: -22, lat: 37.82, lon: -96.88, landmark: 'El Dorado & Kansas Turnpike (Lift)', intensityScale: 0.5, widthYardsAtPoint: 180 },
     ],
   },
+  {
+    id: 'greenfield-2024',
+    name: 'Greenfield Iowa EF4',
+    nickname: 'The Multi-Vortex Turbine Smasher',
+    date: 'May 21, 2024',
+    state: 'Iowa',
+    region: 'Page, Adams & Adair Counties, IA',
+    efRating: 4,
+    maxWindMph: 185,
+    widthYards: 1600,
+    lengthMiles: 44,
+    durationMinutes: 48,
+    centerGeo: { lat: 41.18, lon: -94.62 },
+    mapZoom: 11,
+    stormType: 'Intense Multi-Vortex Supercell',
+    majorHighways: ['IA-92', 'IA-25', 'US-34', 'US-71'],
+    nexrad: {
+      hasDigitalNexrad: true,
+      stationId: 'KDMX',
+      stationName: 'Des Moines, IA',
+      utcTimestamps: [
+        '2024-05-21T20:05:00Z',
+        '2024-05-21T20:18:00Z',
+        '2024-05-21T20:30:00Z',
+        '2024-05-21T20:38:00Z',
+        '2024-05-21T20:45:00Z',
+      ],
+      radarHistoryNote:
+        'KDMX NEXRAD radar tracked a razor-sharp hook echo and intense Tornadic Debris Signature (TDS) straight into Greenfield!',
+    },
+    dossier: {
+      categoryBadge: '2024 DOW Extreme Wind Study',
+      meteorologicalSetup:
+        'A fast-moving spring trough over the Upper Midwest collided with rich Gulf moisture, producing explosive supercells across southwest Iowa with extreme low-level wind shear.',
+      scientificLegacy:
+        'Doppler on Wheels (DOW) mobile radar intercepted the tornado near Greenfield and recorded extreme brief sub-vortex gusts above 300 mph just above the ground—some of the highest mobile radar wind speeds ever sampled.',
+      safetyLesson:
+        'Fast-moving 45+ mph tornadoes can cross an entire county in minutes; having NOAA Weather Radio or phone alerts turned on gives critical extra lead time.',
+      timeline: [
+        {
+          time: '2:57 PM CDT',
+          title: 'Touchdown Near Villisca, IA',
+          detail: 'Forms south-southeast of Villisca and races northeast across rolling Iowa farmland.',
+          efAtMoment: 2,
+        },
+        {
+          time: '3:20 PM CDT',
+          title: 'Wind Farm & Multiple Sub-Vortices',
+          detail: 'Produces dramatic dancing suction vortices as it sweeps past giant wind turbines in Adair County.',
+          efAtMoment: 4,
+        },
+        {
+          time: '3:36 PM CDT',
+          title: 'Peak EF4 Impact in Greenfield',
+          detail: 'Strikes Greenfield along IA-92 and IA-25 at peak intensity before lifting northeast of town at 3:45 PM.',
+          efAtMoment: 4,
+        },
+      ],
+    },
+    summary:
+      'A fast-moving 2024 Iowa EF4 famous for dramatic dancing sub-vortices around wind turbines and extreme Doppler on Wheels radar wind measurements.',
+    funFact:
+      'Mobile Doppler on Wheels radar measured brief sub-vortex gusts over 300 mph inside this storm just above the Iowa prairie!',
+    path: [
+      { x: -34, z: 26, lat: 40.8866, lon: -94.9571, landmark: 'Villisca, IA (Touchdown)', intensityScale: 0.65, widthYardsAtPoint: 440 },
+      { x: -12, z: 10, lat: 41.06, lon: -94.75, landmark: 'Corning / Nodaway Valley', intensityScale: 1.0, widthYardsAtPoint: 1100 },
+      { x: 14, z: -10, lat: 41.305, lon: -94.46, landmark: 'Greenfield, IA (Peak EF4)', intensityScale: 1.25, widthYardsAtPoint: 1600 },
+      { x: 30, z: -24, lat: 41.337, lon: -94.3825, landmark: 'NE of Greenfield (Lift)', intensityScale: 0.5, widthYardsAtPoint: 260 },
+    ],
+  },
+  {
+    id: 'elkhorn-2024',
+    name: 'Elkhorn–Omaha EF4',
+    nickname: 'The Nebraska Metro Supercell',
+    date: 'April 26, 2024',
+    state: 'Nebraska / Iowa',
+    region: 'Douglas & Washington Counties, NE',
+    efRating: 4,
+    maxWindMph: 170,
+    widthYards: 1900,
+    lengthMiles: 32,
+    durationMinutes: 61,
+    centerGeo: { lat: 41.34, lon: -96.22 },
+    mapZoom: 11,
+    stormType: 'Classic Multi-Vortex Wedge',
+    majorHighways: ['US-275', 'NE-31', 'US-30', 'I-29'],
+    nexrad: {
+      hasDigitalNexrad: true,
+      stationId: 'KOAX',
+      stationName: 'Omaha (Valley), NE',
+      utcTimestamps: [
+        '2024-04-26T20:32:00Z',
+        '2024-04-26T20:48:00Z',
+        '2024-04-26T21:02:00Z',
+        '2024-04-26T21:18:00Z',
+        '2024-04-26T21:30:00Z',
+      ],
+      radarHistoryNote:
+        'KOAX radar sat only miles away from the Elkhorn track, capturing ultra-high-resolution views of the hook echo and debris ball!',
+    },
+    dossier: {
+      categoryBadge: '2024 Plains Metro Outbreak',
+      meteorologicalSetup:
+        'A textbook Plains dryline and warm front intersection ignited discrete, photogenic supercells across eastern Nebraska during peak afternoon heating.',
+      scientificLegacy:
+        'Because it occurred in broad daylight right next to the Omaha NWS radar (KOAX), meteorologists and storm chasers captured extraordinary dual-pol radar and multi-vortex video.',
+      safetyLesson:
+        'Basements and lowest-floor interior rooms saved hundreds of lives as this 1.1-mile-wide tornado crossed suburban neighborhoods.',
+      timeline: [
+        {
+          time: '3:30 PM CDT',
+          title: 'Touchdown Near Yutan, NE',
+          detail: 'Forms southeast of Yutan and crosses the Platte River Valley into western Douglas County.',
+          efAtMoment: 2,
+        },
+        {
+          time: '3:52 PM CDT',
+          title: 'Elkhorn & Waterloo Wedge',
+          detail: 'Expands to 1,900 yards wide as it crosses US-275 and impacts Elkhorn neighborhoods.',
+          efAtMoment: 4,
+        },
+        {
+          time: '4:15 PM CDT',
+          title: 'Missouri River Crossing into Iowa',
+          detail: 'Crosses Blair/Bennington corridor and the Missouri River before lifting near Modale, IA at 4:31 PM.',
+          efAtMoment: 3,
+        },
+      ],
+    },
+    summary:
+      'A massive 1.1-mile-wide daylight wedge tornado that tore across Elkhorn and northern Omaha before crossing the Missouri River into Iowa.',
+    funFact:
+      'The Omaha NWS radar dome (KOAX) was so close to this tornado that it scanned the funnel at almost tree-top level!',
+    path: [
+      { x: -30, z: 26, lat: 41.1999, lon: -96.3267, landmark: 'Yutan / Platte River (Touchdown)', intensityScale: 0.65, widthYardsAtPoint: 420 },
+      { x: -8, z: 8, lat: 41.285, lon: -96.235, landmark: 'Elkhorn, NE (Peak EF4)', intensityScale: 1.25, widthYardsAtPoint: 1900 },
+      { x: 12, z: -10, lat: 41.43, lon: -96.14, landmark: 'Bennington / Blair Hwy', intensityScale: 1.05, widthYardsAtPoint: 1350 },
+      { x: 30, z: -26, lat: 41.5929, lon: -96.0448, landmark: 'Modale, IA (Lift)', intensityScale: 0.5, widthYardsAtPoint: 300 },
+    ],
+  },
+  {
+    id: 'rolling-fork-2023',
+    name: 'Rolling Fork–Silver City',
+    nickname: 'The Delta Night Wedge',
+    date: 'March 24, 2023',
+    state: 'Mississippi',
+    region: 'Sharkey & Humphreys Counties, MS',
+    efRating: 4,
+    maxWindMph: 195,
+    widthYards: 1320,
+    lengthMiles: 59,
+    durationMinutes: 71,
+    centerGeo: { lat: 32.96, lon: -90.78 },
+    mapZoom: 11,
+    stormType: 'Long-Track Nocturnal Supercell',
+    majorHighways: ['US-61', 'MS-14', 'US-49W', 'MS-12'],
+    nexrad: {
+      hasDigitalNexrad: true,
+      stationId: 'KDGX',
+      stationName: 'Jackson / Brandon, MS',
+      utcTimestamps: [
+        '2023-03-25T00:57:00Z',
+        '2023-03-25T01:10:00Z',
+        '2023-03-25T01:25:00Z',
+        '2023-03-25T01:45:00Z',
+        '2023-03-25T02:05:00Z',
+      ],
+      radarHistoryNote:
+        'KDGX radar lofted debris over 30,000 feet into the sky—one of the tallest tornadic debris balls ever observed in Dixie Alley!',
+    },
+    dossier: {
+      categoryBadge: 'Dixie Alley Nocturnal Wedge',
+      meteorologicalSetup:
+        'Warm, humid Mississippi Delta air surged northward ahead of a powerful spring cold front, creating a high-shear, nocturnal tornado environment.',
+      scientificLegacy:
+        'Dual-polarization radar detected a towering Tornadic Debris Signature reaching above 30,000 feet, alerting forecasters to extreme EF4 intensity in the dark.',
+      safetyLesson:
+        'Nocturnal Dixie Alley tornadoes move at 50+ mph in the dark; having a loud, battery-backed weather alert is essential when sleeping.',
+      timeline: [
+        {
+          time: '7:57 PM CDT',
+          title: 'Touchdown Near Rolling Fork, MS',
+          detail: 'Touches down southwest of Rolling Fork and rapidly intensifies along US-61.',
+          efAtMoment: 4,
+        },
+        {
+          time: '8:15 PM CDT',
+          title: 'Midnight & Silver City Crossing',
+          detail: 'Continues northeast across flat Mississippi Delta farmland toward Silver City.',
+          efAtMoment: 4,
+        },
+        {
+          time: '9:08 PM CDT',
+          title: 'Lift Near Tchula, MS',
+          detail: 'Dissipates after carving a 59.4-mile path across four Mississippi counties.',
+          efAtMoment: 2,
+        },
+      ],
+    },
+    summary:
+      'A violent 59-mile nighttime tornado across the flat Mississippi Delta whose radar debris ball towered more than 30,000 feet into the storm.',
+    funFact:
+      'Dual-pol weather radar spotted debris from this tornado lifted higher than cruising commercial airliners!',
+    path: [
+      { x: -34, z: 26, lat: 32.885, lon: -90.92, landmark: 'SW of Rolling Fork (Touchdown)', intensityScale: 0.85, widthYardsAtPoint: 700 },
+      { x: -14, z: 10, lat: 32.906, lon: -90.878, landmark: 'Rolling Fork, MS (Peak EF4)', intensityScale: 1.25, widthYardsAtPoint: 1320 },
+      { x: 12, z: -10, lat: 33.095, lon: -90.495, landmark: 'Silver City, MS', intensityScale: 1.1, widthYardsAtPoint: 1050 },
+      { x: 34, z: -26, lat: 33.185, lon: -90.22, landmark: 'Tchula, MS (Lift)', intensityScale: 0.55, widthYardsAtPoint: 320 },
+    ],
+  },
+  {
+    id: 'el-reno-piedmont-2011',
+    name: 'El Reno–Piedmont 2011',
+    nickname: 'The Oil-Rig Toppling EF5',
+    date: 'May 24, 2011',
+    state: 'Oklahoma',
+    region: 'Canadian & Kingfisher Counties, OK',
+    efRating: 5,
+    maxWindMph: 210,
+    widthYards: 1760,
+    lengthMiles: 63,
+    durationMinutes: 104,
+    centerGeo: { lat: 35.62, lon: -97.82 },
+    mapZoom: 11,
+    stormType: 'Violent Long-Track Supercell',
+    majorHighways: ['I-40', 'US-81', 'OK-3', 'OK-74'],
+    nexrad: {
+      hasDigitalNexrad: true,
+      stationId: 'KTLX',
+      stationName: 'Oklahoma City (Twin Lakes), OK',
+      utcTimestamps: [
+        '2011-05-24T20:55:00Z',
+        '2011-05-24T21:18:00Z',
+        '2011-05-24T21:42:00Z',
+        '2011-05-24T22:05:00Z',
+        '2011-05-24T22:30:00Z',
+      ],
+      radarHistoryNote:
+        'KTLX radar tracked this violent EF5 for 104 minutes as it crossed almost the exact same Canadian County corridor later hit in 2013!',
+    },
+    dossier: {
+      categoryBadge: '2011 Super Outbreak Sequel',
+      meteorologicalSetup:
+        'Just two days after the Joplin EF5, another powerhouse spring storm system unloaded extreme instability and wind shear across central Oklahoma.',
+      scientificLegacy:
+        'Rated EF5 after rolling a 1.9-million-pound oil drilling rig near Calumet/El Reno and scouring pavement and soil across rural Canadian County.',
+      safetyLesson:
+        'Even if a town was hit before, another supercell can follow the exact same highway corridor years—or even days—later.',
+      timeline: [
+        {
+          time: '3:51 PM CDT',
+          title: 'Touchdown Near Hinton, OK',
+          detail: 'Forms near I-40 and rapidly grows into a violent cone moving northeast toward Calumet.',
+          efAtMoment: 3,
+        },
+        {
+          time: '4:25 PM CDT',
+          title: 'El Reno / Calumet EF5 Corridor',
+          detail: 'Reaches 1 mile wide and topples a massive 1.9-million-pound oil drilling rig.',
+          efAtMoment: 5,
+        },
+        {
+          time: '5:05 PM CDT',
+          title: 'Piedmont & Guthrie Track',
+          detail: 'Sweeps across Piedmont and Guthrie before finally lifting at 5:35 PM after 63 miles.',
+          efAtMoment: 4,
+        },
+      ],
+    },
+    summary:
+      'Two years before the 2013 El Reno giant, this 2011 EF5 carved a 63-mile path through El Reno and Piedmont—strong enough to topple a 1.9-million-pound oil rig!',
+    funFact:
+      'This 2011 EF5 rolled a 1.9-million-pound oil drilling rig—one of the heaviest objects ever moved by a tornado!',
+    path: [
+      { x: -34, z: 26, lat: 35.47, lon: -98.28, landmark: 'Hinton / I-40 (Touchdown)', intensityScale: 0.7, widthYardsAtPoint: 450 },
+      { x: -14, z: 10, lat: 35.575, lon: -97.99, landmark: 'El Reno / Calumet (Peak EF5)', intensityScale: 1.3, widthYardsAtPoint: 1760 },
+      { x: 10, z: -8, lat: 35.642, lon: -97.746, landmark: 'Piedmont, OK', intensityScale: 1.15, widthYardsAtPoint: 1320 },
+      { x: 34, z: -26, lat: 35.875, lon: -97.42, landmark: 'Guthrie / I-35 (Lift)', intensityScale: 0.55, widthYardsAtPoint: 320 },
+    ],
+  },
+  {
+    id: 'rochelle-2015',
+    name: 'Rochelle–Fairdale EF4',
+    nickname: 'The Northern Illinois Wedge',
+    date: 'April 9, 2015',
+    state: 'Illinois',
+    region: 'Ogle & DeKalb Counties, IL',
+    efRating: 4,
+    maxWindMph: 200,
+    widthYards: 700,
+    lengthMiles: 30,
+    durationMinutes: 45,
+    centerGeo: { lat: 41.98, lon: -89.02 },
+    mapZoom: 11,
+    stormType: 'Fast-Moving Midwest Wedge',
+    majorHighways: ['I-39', 'I-88', 'IL-64', 'IL-72'],
+    nexrad: {
+      hasDigitalNexrad: true,
+      stationId: 'KLOT',
+      stationName: 'Chicago / Romeoville, IL',
+      utcTimestamps: [
+        '2015-04-09T23:55:00Z',
+        '2015-04-10T00:08:00Z',
+        '2015-04-10T00:18:00Z',
+        '2015-04-10T00:28:00Z',
+        '2015-04-10T00:38:00Z',
+      ],
+      radarHistoryNote:
+        'KLOT Chicago radar tracked a textbook hook echo and debris ball racing across I-39 near Rochelle and Fairdale!',
+    },
+    dossier: {
+      categoryBadge: 'Midwest Great Lakes EF4',
+      meteorologicalSetup:
+        'A sharp spring warm front lifted across northern Illinois, pairing strong jet-stream winds with warm Midwest moisture to produce a rare violent northern Illinois wedge.',
+      scientificLegacy:
+        'Rated high-end EF4 (200 mph estimated) after crossing I-39 and striking Fairdale, reminding forecasters that violent wedges aren’t limited to Oklahoma and Kansas.',
+      safetyLesson:
+        'Even in northern states like Illinois, spring supercells can produce fast-moving EF4 tornadoes—always take Tornado Warnings seriously.',
+      timeline: [
+        {
+          time: '6:54 PM CDT',
+          title: 'Touchdown Near Ashton, IL',
+          detail: 'Touches down southwest of Rochelle and rapidly widens into a dark wedge.',
+          efAtMoment: 2,
+        },
+        {
+          time: '7:09 PM CDT',
+          title: 'Crosses I-39 North of Rochelle',
+          detail: 'Reaches 700 yards wide and 200 mph peak intensity as it crosses Interstate 39.',
+          efAtMoment: 4,
+        },
+        {
+          time: '7:20 PM CDT',
+          title: 'Fairdale & Belvidere Rope-Out',
+          detail: 'Strikes Fairdale along IL-72 before weakening and lifting at 7:39 PM.',
+          efAtMoment: 4,
+        },
+      ],
+    },
+    summary:
+      'A rare high-end EF4 wedge tornado in northern Illinois that crossed Interstate 39 near Rochelle and swept through Fairdale at dusk.',
+    funFact:
+      'At 200 mph, this storm was just 1 mph shy of EF5 intensity—proving big wedges can happen right near the Great Lakes!',
+    path: [
+      { x: -32, z: 24, lat: 41.86, lon: -89.22, landmark: 'Ashton, IL (Touchdown)', intensityScale: 0.65, widthYardsAtPoint: 280 },
+      { x: -10, z: 8, lat: 41.955, lon: -89.055, landmark: 'Rochelle / I-39 (Peak EF4)', intensityScale: 1.2, widthYardsAtPoint: 700 },
+      { x: 14, z: -10, lat: 42.101, lon: -88.918, landmark: 'Fairdale, IL (IL-72)', intensityScale: 1.15, widthYardsAtPoint: 640 },
+      { x: 32, z: -24, lat: 42.22, lon: -88.78, landmark: 'Belvidere South (Lift)', intensityScale: 0.45, widthYardsAtPoint: 200 },
+    ],
+  },
+  {
+    id: 'salt-lake-1999',
+    name: 'Salt Lake City F2',
+    nickname: 'The Mountain Downtown Twister',
+    date: 'August 11, 1999',
+    state: 'Utah',
+    region: 'Salt Lake County, UT',
+    efRating: 2,
+    maxWindMph: 135,
+    widthYards: 150,
+    lengthMiles: 4.3,
+    durationMinutes: 15,
+    centerGeo: { lat: 40.768, lon: -111.895 },
+    mapZoom: 12,
+    stormType: 'Mountain Valley Urban Tornado',
+    majorHighways: ['I-15', 'I-80', 'US-89', 'I-215'],
+    nexrad: {
+      hasDigitalNexrad: true,
+      stationId: 'KMTX',
+      stationName: 'Salt Lake City (Promontory Pt), UT',
+      utcTimestamps: [
+        '1999-08-11T18:40:00Z',
+        '1999-08-11T18:44:00Z',
+        '1999-08-11T18:48:00Z',
+        '1999-08-11T18:52:00Z',
+        '1999-08-11T18:55:00Z',
+      ],
+      radarHistoryNote:
+        'KMTX radar on Promontory Point scanned this rare Mountain West tornado sweeping directly through downtown Salt Lake City!',
+    },
+    dossier: {
+      categoryBadge: 'Rare Mountain West Urban Strike',
+      meteorologicalSetup:
+        'An unusual August upper-level trough interacted with Wasatch Front terrain and Great Salt Lake moisture, spinning up a rare tornado right at the base of the Wasatch Mountains.',
+      scientificLegacy:
+        'One of the most famous downtown U.S. tornadoes—proving that mountains do NOT block tornadoes when the right wind shear aligns in a valley.',
+      safetyLesson:
+        'Never assume hills or mountains protect a city from tornadoes; always move to an interior hallway or basement away from glass windows.',
+      timeline: [
+        {
+          time: '12:40 PM MDT',
+          title: 'Touchdown Near Delta Center / I-15',
+          detail: 'Touches down on the west side of downtown Salt Lake City and intensifies rapidly.',
+          efAtMoment: 1,
+        },
+        {
+          time: '12:47 PM MDT',
+          title: 'Downtown & Capitol Hill F2 Strike',
+          detail: 'Tears through downtown blocks, topples cranes and trees, and climbs toward Memory Grove.',
+          efAtMoment: 2,
+        },
+        {
+          time: '12:55 PM MDT',
+          title: 'Dissipation in the Wasatch Foothills',
+          detail: 'Lifts in the foothills northeast of the Utah State Capitol after a 4.3-mile urban track.',
+          efAtMoment: 1,
+        },
+      ],
+    },
+    summary:
+      'A rare Mountain West urban tornado that shocked meteorologists by sweeping straight through downtown Salt Lake City right beneath the Wasatch Mountains!',
+    funFact:
+      'Many people think mountains stop tornadoes—this 1999 F2 proved tornadoes can form even in high mountain valleys!',
+    path: [
+      { x: -24, z: 18, lat: 40.761, lon: -111.918, landmark: 'West Downtown / I-15 (Touchdown)', intensityScale: 0.7, widthYardsAtPoint: 90 },
+      { x: -6, z: 4, lat: 40.768, lon: -111.899, landmark: 'Downtown Salt Lake City (Peak F2)', intensityScale: 1.15, widthYardsAtPoint: 150 },
+      { x: 10, z: -8, lat: 40.777, lon: -111.886, landmark: 'Capitol Hill / Memory Grove', intensityScale: 1.0, widthYardsAtPoint: 120 },
+      { x: 24, z: -18, lat: 40.786, lon: -111.872, landmark: 'Wasatch Foothills (Lift)', intensityScale: 0.45, widthYardsAtPoint: 60 },
+    ],
+  },
 ];
 
 export interface EfScaleMetadata {

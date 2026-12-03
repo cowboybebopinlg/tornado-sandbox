@@ -2,7 +2,7 @@
  * @fileoverview "Build-Your-Own Historical Outbreak" Custom Track Drawer.
  *
  * Lets kids pick a real US Tornado Alley region preset, customize their storm's EF rating,
- * cone width, and name, tap 3–6 waypoints directly onto an OpenStreetMap basemap pad, and
+ * cone width, and name, tap 2+ waypoints directly onto an OpenStreetMap basemap pad, and
  * launch their custom-drawn tornado straight into 3D Replay or Storm Chaser Mode!
  */
 
@@ -61,7 +61,6 @@ export const CustomOutbreakBuilder: React.FC<CustomOutbreakBuilderProps> = ({
   );
 
   const handlePadClick = (e: React.MouseEvent<HTMLDivElement>) => {
-    if (points.length >= 7) return;
     const rect = e.currentTarget.getBoundingClientRect();
     const nx = (e.clientX - rect.left) / rect.width;
     const nz = (e.clientY - rect.top) / rect.height;
@@ -143,7 +142,7 @@ export const CustomOutbreakBuilder: React.FC<CustomOutbreakBuilderProps> = ({
               ✏️ Tap the Map to Draw Your Tornado Path
             </h2>
             <p className="text-[11px] text-slate-400">
-              Place 2 to 7 waypoints ({points.length}/7 placed) over {templateStorm.region}
+              Place 2 or more waypoints ({points.length} placed) over {templateStorm.region}
             </p>
           </div>
           <div className="flex items-center gap-1.5">

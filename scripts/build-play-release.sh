@@ -17,6 +17,10 @@ export JAVA_HOME="${JAVA_HOME:-/usr/lib/jvm/java-21-openjdk-amd64}"
 
 cd "$ROOT_DIR"
 
+if [[ -f "$ROOT_DIR/version.json" ]]; then
+  echo "==> Release Version: $(tr -d '\n' < "$ROOT_DIR/version.json")"
+fi
+
 # 1. Ensure signing credentials exist (either env vars for CI or local keystore.properties)
 if [[ -z "${ANDROID_KEYSTORE_PATH:-}" && ! -f "$KEYSTORE_PROPS" ]]; then
   echo "No signing configuration found."
@@ -63,9 +67,9 @@ echo "==> Running unit tests and linter..."
 npm test
 npm run lint
 
-# 3. Build production Play Store web bundle (paywall ON, test-purchase OFF)
+# 3. Build production Play Store web bundle (free launch: paywall OFF, custom content hidden)
 echo "==> Building production Play Store web bundle..."
-VITE_ENABLE_PAYWALL=true npm run build
+VITE_ENABLE_PAYWALL=false VITE_ENABLE_CUSTOM_CONTENT=false npm run build
 
 # 4. Sync Capacitor Android assets
 echo "==> Syncing Capacitor Android project..."

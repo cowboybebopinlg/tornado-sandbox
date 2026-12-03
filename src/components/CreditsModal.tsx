@@ -63,6 +63,7 @@ export const CreditsModal: React.FC<CreditsModalProps> = ({
             title="🚗 3D Models & Sound Effects"
             items={[
               'Kenney 3D City, Nature, and Racing Kits & Audio Packs — CC0 1.0 Universal (Public Domain).',
+              'DeLorean DMC-12 3D model by JEX D (@JEX-D) via Sketchfab — CC Attribution (CC-BY).',
             ]}
           />
           <CreditSection
